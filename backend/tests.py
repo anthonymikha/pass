@@ -109,7 +109,9 @@ class BilledAtMigrationTests(TransactionTestCase):
 
     def test_old_sessions_are_marked_billed(self):
         billing = ("billing", "0002_payment_waived_at")
-        before, after = [("bookings", "0003_session_court_fee_split"), billing], [("bookings", "0004_session_billed_at"), billing]
+        accounts = ("accounts", "0002_devices")  # pinned so later user columns are not in this old state
+        before = [("bookings", "0003_session_court_fee_split"), billing, accounts]
+        after = [("bookings", "0004_session_billed_at"), billing, accounts]
         executor = MigrationExecutor(connection)
         executor.migrate(before)
         apps = executor.loader.project_state(before).apps

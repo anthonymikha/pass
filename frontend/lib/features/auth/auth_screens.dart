@@ -10,6 +10,7 @@ import '../../widgets/alerts.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/layout.dart';
 import 'auth_scaffold.dart';
+import 'step_frame.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -118,6 +119,7 @@ class _SignInScreenState extends State<SignInScreen> {
       );
 }
 
+/// Sign-up, one question per screen: first name, last name, email, password. The rest is onboarding.
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
 
@@ -126,28 +128,51 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
-  final _name = TextEditingController();
+  final _first = TextEditingController();
+  final _last = TextEditingController();
   final _email = TextEditingController();
   final _pass = TextEditingController();
+  int _step = 0;
+  bool _forward = true;
   bool _busy = false;
 
-  bool get _ok => _name.text.trim().isNotEmpty && _email.text.trim().isNotEmpty && _pass.text.length >= 8;
+  static final _emailShape = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  bool get _ok => switch (_step) {
+        0 => _first.text.trim().isNotEmpty,
+        1 => _last.text.trim().isNotEmpty,
+        2 => _emailShape.hasMatch(_email.text.trim()),
+        _ => _pass.text.length >= 8,
+      };
 
   @override
   void dispose() {
-    _name.dispose();
-    _email.dispose();
-    _pass.dispose();
+    for (final c in [_first, _last, _email, _pass]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  void _go(int step) => setState(() {
+        _forward = step > _step;
+        _step = step;
+      });
+
+  void _back() => _step == 0 ? (context.canPop() ? context.pop() : context.go('/welcome')) : _go(_step - 1);
+
+  Future<void> _next() async {
     if (!_ok || _busy) return;
+    if (_step < 3) return _go(_step + 1);
     setState(() => _busy = true);
     try {
-      await AppState.instance.register(_name.text.trim(), _email.text.trim(), _pass.text);
+      await AppState.instance
+          .register('${_first.text.trim()} ${_last.text.trim()}', _email.text.trim(), _pass.text);
+      // The router moves on to onboarding once signed in.
     } on ApiException catch (e) {
-      if (mounted) await showErrorAlert(context, e, title: 'Sign up failed');
+      if (!mounted) return;
+      final body = e.body;
+      if (body is Map && body.containsKey('email')) _go(2);
+      await showErrorAlert(context, e, title: 'Sign up failed');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -156,60 +181,80 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    final short = _pass.text.isNotEmpty && _pass.text.length < 8;
-    return AuthScaffold(
-      back: '/welcome',
-      children: [
-        const AuthHeader('Create account', 'It takes a minute. You can add the rest later.'),
-        GroupedCard(
-          inset: 0,
-          margin: authButtonMargin(PassSpace.xxl),
-          children: [
-            FormFieldRow(
-                controller: _name,
-                placeholder: 'Full name',
-                autofillHints: const [AutofillHints.name],
-                textInputAction: TextInputAction.next,
-                onChanged: (_) => setState(() {})),
-            FormFieldRow(
-                controller: _email,
-                placeholder: 'Email',
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                textInputAction: TextInputAction.next,
-                onChanged: (_) => setState(() {})),
-            FormFieldRow(
-                controller: _pass,
-                placeholder: 'Password',
-                obscure: true,
-                autofillHints: const [AutofillHints.newPassword],
-                textInputAction: TextInputAction.done,
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _submit()),
-          ],
+    void changed(String _) => setState(() {});
+    void submit(String _) => _next();
+    final (title, subtitle, field) = switch (_step) {
+      0 => (
+          "What's your first name?",
+          'Friends find you by your name.',
+          BigField(
+              controller: _first,
+              placeholder: 'First name',
+              words: true,
+              autofillHints: const [AutofillHints.givenName],
+              onChanged: changed,
+              onSubmitted: submit),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(36, PassSpace.sm, 36, 0),
-          child: Text('Use at least 8 characters.',
-              style: PassText.footnote.copyWith(color: short ? c.tintInk : c.label2)),
+      1 => (
+          'And your last name, ${_first.text.trim()}?',
+          null,
+          BigField(
+              controller: _last,
+              placeholder: 'Last name',
+              words: true,
+              autofillHints: const [AutofillHints.familyName],
+              onChanged: changed,
+              onSubmitted: submit),
         ),
-        PassButton('Continue', margin: authButtonMargin(PassSpace.xxl), enabled: _ok, busy: _busy, onPressed: _submit),
-        const SizedBox(height: PassSpace.sm),
-        Center(
-          child: Pressable(
-            onTap: () => context.go('/signin'),
-            child: Padding(
-              padding: const EdgeInsets.all(PassSpace.sm),
-              child: Text.rich(
-                TextSpan(text: 'Already have an account? ', children: [
-                  TextSpan(text: 'Sign in', style: TextStyle(color: c.tint, fontWeight: PassText.semibold)),
-                ]),
-                style: PassText.subhead.copyWith(color: c.label2),
+      2 => (
+          "What's your email?",
+          'You sign in with it. We never show it to anyone.',
+          BigField(
+              controller: _email,
+              placeholder: 'you@example.com',
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              onChanged: changed,
+              onSubmitted: submit),
+        ),
+      _ => (
+          'Pick a password',
+          'At least 8 characters.',
+          BigField(
+              controller: _pass,
+              placeholder: 'Password',
+              obscure: true,
+              autofillHints: const [AutofillHints.newPassword],
+              onChanged: changed,
+              onSubmitted: submit),
+        ),
+    };
+    return StepFrame(
+      step: _step,
+      count: 4,
+      forward: _forward,
+      title: title,
+      subtitle: subtitle,
+      button: _step == 3 ? 'Create account' : 'Continue',
+      enabled: _ok,
+      busy: _busy,
+      onBack: _back,
+      onNext: _next,
+      footer: Center(
+              child: Pressable(
+                onTap: () => context.go('/signin'),
+                child: Padding(
+                  padding: const EdgeInsets.all(PassSpace.m),
+                  child: Text.rich(
+                    TextSpan(text: 'Already have an account? ', children: [
+                      TextSpan(text: 'Sign in', style: TextStyle(color: c.tint, fontWeight: PassText.semibold)),
+                    ]),
+                    style: PassText.subhead.copyWith(color: c.label2),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      ],
+      child: field,
     );
   }
 }

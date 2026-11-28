@@ -24,6 +24,12 @@ class User(AbstractBaseUser, PermissionsMixin):
         RIGHT = "right"
         BOTH = "both"
 
+    class Activity(models.TextChoices):
+        LIGHT = "light"  # once a week or less
+        REGULAR = "regular"  # 2-3 times a week
+        ACTIVE = "active"  # 4+ times a week
+        ATHLETE = "athlete"  # trains daily or competes
+
     email = models.EmailField(unique=True, null=True, blank=True)  # null = shadow player managed by a coach
     phone = models.CharField(max_length=32, blank=True)
     full_name = models.CharField(max_length=255, blank=True)
@@ -36,6 +42,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     weight_kg = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     nationality = models.CharField(max_length=2, blank=True)  # ISO 3166-1 alpha-2
     dominant_hand = models.CharField(max_length=10, choices=Hand.choices, blank=True)
+    sports = models.ManyToManyField("venues.Sport", db_table="user_sports", related_name="players", blank=True)
+    activity_level = models.CharField(max_length=10, choices=Activity.choices, blank=True)
+    onboarded = models.BooleanField(default=False)  # the app shows onboarding until true
     is_coach = models.BooleanField(default=False)
     coach_bio = models.TextField(blank=True)
     coach_rate = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)

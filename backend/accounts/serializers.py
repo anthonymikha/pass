@@ -9,6 +9,7 @@ from rest_framework import serializers
 
 from config.api import VisibleRelatedField
 from config.money import validate_currency, validate_typed_money
+from venues.models import Sport
 
 from . import services
 from .models import Connection, Device, User, UserBlockout
@@ -18,12 +19,14 @@ class UserSerializer(serializers.ModelSerializer):
     """The signed-in user's own profile."""
 
     avatar = serializers.SerializerMethodField()  # REC-30: a signed link, or empty
+    sports = VisibleRelatedField(queryset=Sport.objects.all(), many=True, required=False)
 
     class Meta:
         model = User
         fields = [
             "id", "email", "full_name", "phone", "avatar", "timezone",
             "date_of_birth", "sex", "height_cm", "weight_kg", "nationality", "dominant_hand",
+            "sports", "activity_level", "onboarded",
             "is_coach", "coach_bio", "coach_rate", "coach_currency",
         ]
         read_only_fields = ["id", "email"]

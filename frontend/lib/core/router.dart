@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/auth/auth_screens.dart';
+import '../features/auth/onboarding_screen.dart';
 import '../features/book/book_screens.dart';
 import '../features/club/club_screens.dart';
 import '../features/friends/friends_screens.dart';
@@ -18,7 +19,8 @@ bool _under(String path, String root) => path == root || path.startsWith('$root/
 /// Auth guard; the Club tab is the club side's only (FE-11).
 String? guard(AppState s, String path) {
   if (!s.signedIn) return _publicPaths.contains(path) ? null : '/welcome';
-  if (path == '/' || _publicPaths.contains(path)) return '/friends';
+  if (!s.me!.onboarded) return path == '/onboarding' ? null : '/onboarding';
+  if (path == '/' || path == '/onboarding' || _publicPaths.contains(path)) return '/friends';
   if (_under(path, '/club') && s.clubSide.isEmpty) return '/friends';
   return null;
 }
@@ -46,6 +48,7 @@ GoRouter buildRouter(AppState state, {String initialLocation = '/'}) => GoRouter
         GoRoute(path: '/welcome', pageBuilder: (c, st) => _root(st, const WelcomeScreen())),
         GoRoute(path: '/signin', pageBuilder: (c, st) => _push(st, const SignInScreen())),
         GoRoute(path: '/signup', pageBuilder: (c, st) => _push(st, const SignUpScreen())),
+        GoRoute(path: '/onboarding', pageBuilder: (c, st) => _root(st, const OnboardingScreen())),
         GoRoute(path: '/forgot', pageBuilder: (c, st) => _push(st, const ForgotPasswordScreen())),
         // Each tab is a branch with its own navigator, kept alive like iOS tabs.
         // Branch order = shellBranchRoots in app_shell.dart.

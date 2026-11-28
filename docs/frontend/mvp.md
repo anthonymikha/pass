@@ -32,7 +32,8 @@ Times: court times are shown in the club's timezone (from court detail); everyth
 
 | Screen | Does | API |
 |---|---|---|
-| Welcome, sign up, log in | email, password, full name | `POST /api/auth/register/`, `/login/` |
+| Welcome, sign up, log in | sign-up asks one thing per screen: first name, last name, email, password | `POST /api/auth/register/`, `/login/` |
+| Onboarding | right after sign-up, one question per screen, each skippable: birthday (shows the age), gender, height, sports played, how active. Shown until `onboarded` is true; accounts from before it skip it | `GET /api/sports/`, one `PATCH /api/me/` at the end |
 | Forgot password | sends the reset link (the reset itself is the backend's web page) | `POST /api/auth/password-reset/` |
 | Profile | name, phone, timezone; "I am a coach" with bio and coach rate; create a club; log out; delete account | `GET`/`PATCH`/`DELETE /api/me/`, `POST /api/auth/logout/`, `POST /api/clubs/` |
 

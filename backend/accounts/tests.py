@@ -17,6 +17,7 @@ from config.storage import UUID, get_storage
 from config.money import minor_units, round_money, validate_currency, validate_typed_money
 
 from bookings import tests as bookings_tests
+from venues.models import Sport
 
 from . import services
 from .models import Connection, Device, User, UserBlockout
@@ -61,8 +62,19 @@ class AccountsApiTests(APITestCase):
         self.assertEqual(r.data["timezone"], "Asia/Beirut")
         self.assertEqual(r.data["email"], "player@example.com")  # email is read-only here
 
+        # onboarding: a new account is not onboarded; one PATCH saves the answers
+        self.assertFalse(r.data["onboarded"])
+        sport = Sport.objects.first().id
+        r = self.client.patch("/api/me/", {
+            "date_of_birth": "2000-05-01", "sex": "female", "height_cm": "171", "sports": [sport],
+            "activity_level": "regular", "onboarded": True,
+        }, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data["sports"], r.data["activity_level"], r.data["onboarded"]), ([sport], "regular", True))
+
         for bad in ({"timezone": "Mars/Phobos"}, {"coach_currency": "usd"}, {"coach_rate": "-1"},
-                    {"nationality": "lebanon"}, {"coach_rate": "25.555"}, {"coach_rate": "1.5", "coach_currency": "LBP"}, {"date_of_birth": "2999-01-01"}, {"sex": "x"}, {"height_cm": "5"}):
+                    {"nationality": "lebanon"}, {"coach_rate": "25.555"}, {"coach_rate": "1.5", "coach_currency": "LBP"}, {"date_of_birth": "2999-01-01"}, {"sex": "x"}, {"height_cm": "5"},
+                    {"sports": [999999]}, {"activity_level": "couch"}):
             self.assertEqual(self.client.patch("/api/me/", bad, format="json").status_code, 400, bad)
         self.assertEqual(self.client.put("/api/me/", {}, format="json").status_code, 405)
 
