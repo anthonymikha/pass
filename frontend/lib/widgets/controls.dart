@@ -395,6 +395,108 @@ class Avatar extends StatelessWidget {
       );
 }
 
+/// Two letters for a name: "Maya Zein" gives "MZ".
+String initialsOf(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  if (parts.isEmpty) return '?';
+  return (parts.first[0] + (parts.length > 1 ? parts.last[0] : '')).toUpperCase();
+}
+
+/// Each person keeps one vivid gradient everywhere (Bump-style faces), picked by their id.
+const _faceGradients = [
+  [Color(0xFFFF5F6D), Color(0xFFFFB36B)],
+  [Color(0xFF3FC8E4), Color(0xFF4E7BF2)],
+  [Color(0xFFB36BE0), Color(0xFF5B5BF0)],
+  [Color(0xFF4CC26B), Color(0xFFB4E15A)],
+  [Color(0xFFFF7EB3), Color(0xFFB36BF0)],
+  [Color(0xFFFF8A00), Color(0xFFFFCB3D)],
+  [Color(0xFF12B5A5), Color(0xFF7ED957)],
+  [Color(0xFF7A3CF0), Color(0xFFE05BD0)],
+  [Color(0xFFEC3013), Color(0xFFFF8A5B)],
+];
+
+LinearGradient faceGradient(int seed) {
+  final g = _faceGradients[seed.abs() % _faceGradients.length];
+  return LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: g);
+}
+
+/// A stable number for a name, so a person has the same colour on every screen and every run.
+int nameSeed(String name) => name.codeUnits.fold(7, (h, u) => (h * 31 + u) & 0x3fffffff);
+
+/// A person's face: initials on their gradient, an optional white ring (on photos/stacks) and status dot.
+class FaceAvatar extends StatelessWidget {
+  const FaceAvatar({super.key, required this.name, this.size = 44, this.ring = 0, this.dot});
+  final String name;
+  final double size;
+
+  /// Ring width in the background colour (0: none).
+  final double ring;
+
+  /// Status dot colour (green: free now).
+  final Color? dot;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final face = Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: faceGradient(nameSeed(name)),
+        border: ring > 0 ? Border.all(color: c.bgCard, width: ring) : null,
+      ),
+      child: Text(initialsOf(name),
+          style: PassText.subhead.copyWith(
+              fontSize: (size * .36).clamp(11, 44).toDouble(),
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.3,
+              color: PassColors.white)),
+    );
+    if (dot == null) return face;
+    final d = (size * .28).clamp(10, 22).toDouble();
+    return Stack(clipBehavior: Clip.none, children: [
+      face,
+      Positioned(
+        right: 0,
+        bottom: 0,
+        child: Container(
+          width: d,
+          height: d,
+          decoration: BoxDecoration(
+              color: dot, shape: BoxShape.circle, border: Border.all(color: c.bgCard, width: d * .18)),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// Overlapping faces ("Farah, Maya +1").
+class FaceStack extends StatelessWidget {
+  const FaceStack({super.key, required this.people, this.size = 28, this.max = 3});
+  final List<Map<String, dynamic>> people;
+  final double size;
+  final int max;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = people.take(max).toList();
+    final step = size * .62;
+    return SizedBox(
+      width: size + step * (shown.length - 1) + 2,
+      height: size + 2,
+      child: Stack(children: [
+        for (var i = shown.length - 1; i >= 0; i--)
+          Positioned(
+            left: step * i,
+            child: FaceAvatar(name: shown[i]['full_name'] as String? ?? '', size: size + 2, ring: 2),
+          ),
+      ]),
+    );
+  }
+}
+
 /// 30/36px rounded-square icon used in settings and onboarding rows.
 class IconTile extends StatelessWidget {
   const IconTile(this.path, {super.key, required this.color, this.size = 30, this.radius = 8});
@@ -437,7 +539,7 @@ class Glass extends StatelessWidget {
   }
 }
 
-/// 44px glass circle button (Back / profile initials / chats).
+/// 44px glass circle button (Back).
 class GlassCircleButton extends StatelessWidget {
   const GlassCircleButton({super.key, required this.child, required this.onTap, required this.semanticLabel});
   final Widget child;

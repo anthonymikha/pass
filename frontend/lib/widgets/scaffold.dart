@@ -3,7 +3,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 
-import '../core/app_state.dart';
 import '../theme/tokens.dart';
 import 'app_shell.dart' show hidesTabBar;
 import 'controls.dart';
@@ -37,8 +36,7 @@ class PassScaffold extends StatefulWidget {
   /// Replaces the default scrolling list (e.g. a reversed chat list). [children] are ignored.
   final Widget? body;
 
-  /// Route to go to when Back is tapped and there is nothing to pop. Non-null shows a Back button
-  /// instead of the profile button.
+  /// Route to go to when Back is tapped and there is nothing to pop. Non-null shows a Back button.
   final String? back;
 
   /// Custom back action (e.g. a flow step). Shows a Back button when set.
@@ -87,7 +85,6 @@ class _PassScaffoldState extends State<PassScaffold> {
     final inPane = DetailPane.of(context);
     final hasBack = (widget.back != null || widget.onBack != null) && !inPane;
     final showTitle = widget.alwaysShowTitle || _scrolled || desktop;
-    final state = AppState.instance;
 
     final nav = Container(
       decoration: BoxDecoration(
@@ -107,14 +104,7 @@ class _PassScaffoldState extends State<PassScaffold> {
                     child: SvgIcon(PassIcons.back,
                         color: c.label, viewBox: const Size(12, 20), width: 12, height: 20, stroke: 2.5),
                   )
-                : (!desktop && state.me != null)
-                    ? GlassCircleButton(
-                        semanticLabel: 'Profile and settings',
-                        onTap: () => context.go('/profile'),
-                        child: Text(state.me!.initials,
-                            style: PassText.subhead.copyWith(fontWeight: PassText.semibold, color: c.tint)),
-                      )
-                    : const SizedBox(height: PassSpace.glassButton),
+                : const SizedBox(height: PassSpace.glassButton),
           ),
         ),
         ConstrainedBox(

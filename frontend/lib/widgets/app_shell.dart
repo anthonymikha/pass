@@ -16,15 +16,17 @@ class TabItem {
 }
 
 /// FE-10: one account, no role choice. Club shows only to the club side (FE-11).
+/// Social pivot (2026-11-28): Friends is home; Play books courts and coaches; Plans is your schedule.
 List<TabItem> tabsFor(AppState s) => [
-      const TabItem('Book', '/book', PassIcons.play),
-      const TabItem('Sessions', '/sessions', PassIcons.schedule),
+      const TabItem('Friends', '/friends', PassIcons.team),
+      const TabItem('Play', '/book', PassIcons.play),
+      const TabItem('Plans', '/sessions', PassIcons.schedule),
       if (s.clubSide.isNotEmpty) const TabItem('Club', '/club', PassIcons.home),
-      const TabItem('Profile', '/profile', null),
+      const TabItem('You', '/profile', null),
     ];
 
 /// Root path of each shell branch, in the router's branch order.
-const shellBranchRoots = ['/book', '/sessions', '/club', '/profile'];
+const shellBranchRoots = ['/friends', '/book', '/sessions', '/club', '/profile'];
 
 /// iOS tab behaviour: tapping a tab shows it as you left it; tapping the active tab goes back to its root.
 /// FE-8: showing a tab again refreshes the coach badge (and the Club tab).
@@ -52,9 +54,14 @@ Widget? _badge(BuildContext context, TabItem t) {
 
 Widget _icon(BuildContext context, TabItem t, Color color, double size) {
   if (t.icon != null) return SvgIcon(t.icon!, color: color, width: size + 4, height: size, evenOdd: true);
-  final c = context.c;
-  return Avatar(AppState.instance.me?.initials ?? '', size: size, bg: color == c.tint ? c.tint : c.fill2,
-      fg: color == c.tint ? PassColors.white : c.label, fontSize: size * .45);
+  final me = AppState.instance.me;
+  final face = FaceAvatar(name: me?.fullName ?? '', size: size);
+  return color == context.c.tint
+      ? Container(
+          padding: const EdgeInsets.all(1.5),
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: color, width: 1.5)),
+          child: FaceAvatar(name: me?.fullName ?? '', size: size - 6))
+      : face;
 }
 
 class AppShell extends StatelessWidget {
@@ -112,7 +119,8 @@ class AppShell extends StatelessWidget {
 
 /// Screens that cover the phone tab bar: a court listing and the booking steps have their own bottom bar (Airbnb's
 /// reserve bar), so the tab bar steps aside as on iOS (hidesBottomBarWhenPushed).
-bool hidesTabBar(String path) => RegExp(r'^/book/courts/\d+(/(times|extras|reserve))?$').hasMatch(path);
+bool hidesTabBar(String path) =>
+    RegExp(r'^/book/courts/\d+(/(times|extras|reserve))?$').hasMatch(path) || RegExp(r'^/friends/chats/\d+$').hasMatch(path);
 
 bool _isActive(String path, String tabPath) => path == tabPath || path.startsWith('$tabPath/');
 
@@ -239,7 +247,7 @@ class _Sidebar extends StatelessWidget {
             const Spacer(),
             if (state.me != null)
               item(state.me!.fullName, '/profile',
-                  Avatar(state.me!.initials, size: 28, bg: c.tint, fg: PassColors.white, fontSize: 12)),
+                  FaceAvatar(name: state.me!.fullName, size: 28)),
             const SizedBox(height: PassSpace.ml),
           ]),
         ),

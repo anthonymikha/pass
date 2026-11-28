@@ -160,6 +160,17 @@ class PassIcons {
   static const chat =
       'M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.6 3.4 6.1-.2 1.4-.9 2.8-2 3.8 2.3 0 4.3-.8 5.6-1.9 1 .3 2 .4 3 .4 5.5 0 10-3.6 10-8S17.5 3 12 3z';
 
+  /// Bump: a bolt.
+  static const bolt = 'M13.5 2 4.5 13.5h6L9.8 22l9.2-11.6h-6.1z';
+  static const personAdd =
+      'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 8.5C2 17 5.6 14.5 10 14.5s8 2.5 8 6v.5H2zM19 7V4.5h2V7h2.5v2H21v2.5h-2V9h-2.5V7z';
+
+  /// Stroked, stroke 2.4
+  static const send = 'M12 19V5M5.5 11.5 12 5l6.5 6.5';
+
+  /// Stroked, stroke 2.2
+  static const search = 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.6-4.6';
+
   /// viewBox 20×24
   static const apple =
       'M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.1-1.2 2.9-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.4-1-2.4-3.9zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z';
@@ -172,6 +183,9 @@ class PassIcons {
 
   /// Stroked, viewBox 18×14, stroke 2.4
   static const check = 'M1.5 7.5l5 5L16.5 1.5';
+
+  /// Stroked, viewBox 14×14, stroke 2.4
+  static const close = 'M2 2l10 10M12 2 2 12';
 
   /// Stroked, viewBox 10×16, stroke 1.8 (picker up/down chevrons)
   static const updown = 'M2 6l3-3 3 3M2 10l3 3 3-3';

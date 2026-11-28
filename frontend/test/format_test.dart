@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pass_app/core/format.dart';
+import 'package:pass_app/features/friends/friends_screens.dart';
 
 Map<String, dynamic> _rate(int day, String from, String to, String price) =>
     {'weekday': day, 'start_time': '$from:00', 'end_time': '$to:00', 'price': price};
@@ -38,5 +39,16 @@ void main() {
     expect(relativeDay(DateTime(2026, 11, 26), today), 'Tomorrow · Thu 26 Nov');
     expect(relativeDay(DateTime(2026, 11, 24), today), 'Yesterday · Tue 24 Nov');
     expect(relativeDay(DateTime(2026, 11, 28), today), 'Sat 28 Nov');
+  });
+
+  test('free time keeps only playable hours (07:00-23:00) of at least an hour, split by day', () {
+    String l(DateTime t) => DateTime(t.year, t.month, t.day, 0).toIso8601String();
+    final from = DateTime(2027, 1, 4, 22, 30), to = DateTime(2027, 1, 5, 12);
+    final w = playable([
+      {'starts_at': iso(from), 'ends_at': iso(to)},
+      {'starts_at': iso(DateTime(2027, 1, 6, 9)), 'ends_at': iso(DateTime(2027, 1, 6, 9, 45))},
+    ]);
+    expect(w.length, 1); // 22:30-23:00 is too short; 9:00-9:45 is too short
+    expect((hm(w.single.$1), hm(w.single.$2), l(w.single.$1)), ('07:00', '12:00', l(DateTime(2027, 1, 5))));
   });
 }

@@ -1153,6 +1153,30 @@ class TrainingTests(BookingBase):
         r = self.client.get(f"/api/users/{una.id}/availability/", {"from": "2027-01-11T00:00:00", "to": z(day[1])})
         self.assertEqual(r.status_code, 400)  # GEN-7
 
+    def test_friend_availability_and_plans(self):
+        """AVL-26, FRD-1: a friend sees when both are free, and friends' play in the next 7 days; strangers do not."""
+        ann, bob, cat = self.user("ann"), self.user("bob"), self.user("cat")
+        self.befriend(ann, bob)
+
+        def at_z(day, hour):
+            return dt.datetime(2027, 1, day, hour, tzinfo=UTC)
+
+        UserBlockout.objects.create(user=bob, starts_on=dt.date(2027, 1, 4), start_time=dt.time(10), end_time=dt.time(12))
+        self.session(self.court2, at_z(4, 14), at_z(4, 15), ann)
+        self.assertEqual(self.free(ann, "friends", bob.id, at_z(4, 8), at_z(4, 16)), [
+            ("2027-01-04T08:00:00Z", "2027-01-04T10:00:00Z"), ("2027-01-04T12:00:00Z", "2027-01-04T14:00:00Z"),
+            ("2027-01-04T15:00:00Z", "2027-01-04T16:00:00Z")])
+        self.free(cat, "friends", bob.id, at_z(4, 8), at_z(4, 16), expect=404)
+
+        soon = self.session(self.court1, at_z(5, 9), at_z(5, 10), bob)
+        SessionParticipant.objects.create(session=soon, user=cat, status="accepted")  # not ann's friend: not shown
+        self.session(self.court1, at_z(20, 9), at_z(20, 10), bob)  # more than 7 days ahead
+        self.session(self.court1, at_z(6, 9), at_z(6, 10), bob, status="cancelled")
+        r = self.call("get", "friends/plans/", ann, expect=200)
+        self.assertEqual([(p["id"], [f["full_name"] for f in p["friends"]], p["with_me"]) for p in r.data],
+                         [(soon.id, ["Bob"], False)])
+        self.assertEqual(self.call("get", "friends/plans/", cat, expect=200).data, [])
+
     def test_group_availability_journey(self):
         """AVL-20, AVL-21, AVL-22, AVL-23, AVL-24, AVL-25, GEN-4: a group is free when every active member is free;
         shadow players' sessions count; invited members, requests and other people's courts do not; who may ask."""
@@ -2128,6 +2152,10 @@ class SeedDemoTests(APITestCase):
             sessions.filter(kind="training", court=None, status="confirmed"), sessions.filter(kind="training", group__isnull=False),
             SessionRental.objects.filter(status="requested"), SessionRental.objects.filter(status="declined"),
             SessionParticipant.objects.filter(status="invited"),
+            Connection.objects.filter(status="accepted", user__email__startswith="player@")
+            | Connection.objects.filter(status="accepted", other_user__email__startswith="player@"),
+            Connection.objects.filter(status="pending", other_user__email__startswith="player@"),
+            UserBlockout.objects.filter(repeat="weekly"), Message.objects.filter(chat__type="direct"),
         ]:
             self.assertTrue(found.exists(), found.query)
 

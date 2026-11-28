@@ -245,6 +245,14 @@ class AvailabilityView(generics.GenericAPIView):
         return Response(IntervalSerializer(intervals, many=True).data)
 
 
+class FriendPlansView(generics.GenericAPIView):
+    """FRD-1: not paginated."""
+
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        return Response(services.friend_plans(request.user))
+
+
 class CheckInView(generics.GenericAPIView):
     serializer_class = ParticipantSerializer
 

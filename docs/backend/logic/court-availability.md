@@ -56,12 +56,15 @@ U is **free** at every other instant.
 
 **AVL-22.** Who may ask:
 - for a user: the user themselves, or a coach about one of the coach's players (ACC-1);
-- for a group: an active member or a group manager.
+- for a group: an active member or a group manager;
+- for a friend (AVL-26): only a friend of that user.
 
 Anyone else: `404`.
 
 **AVL-23.** Input: `from`, `to` (instants, `to` after `from`, at most 14 days apart), optional `min_minutes` (default 30, 5–1440). Output: the free intervals inside `[from, to)` as `starts_at`/`ends_at` pairs, merged where they touch, keeping only those at least `min_minutes` long, in time order. Not paginated.
 
 **AVL-24.** Errors: `to` not after `from`, or more than 14 days apart: `400 bad_range`.
+
+**AVL-26.** *Social pivot 2026-11-28.* `friends/<id>/availability/`: a friend asks when **both** of them are free (AVL-21 with the asker and the friend as the members). Anyone who is not a friend: `404`. Same input and output as AVL-23.
 
 **AVL-25.** Personal availability ignores courts. A group that wants to play then picks a court and books a free slot inside a common free interval (BOOK-10).

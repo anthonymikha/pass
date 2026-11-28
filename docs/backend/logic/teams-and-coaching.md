@@ -96,3 +96,8 @@
 ## What a coach can see about their players
 
 **TEAM-40.** A coach may read, for each of the coach's players (ACC-1): attendance and RPE history (RPT-8), soreness and sleep logs, exercise assignments (WEL-40), and availability (AVL-22). Nothing about users who are not the coach's players.
+
+## Friends' plans
+
+**FRD-1.** *Social pivot 2026-11-28.* Friends see each other's upcoming play: each play session (not training) starting in the next 7 days, `requested` or `confirmed`, with at least one of the caller's friends as an accepted participant. Shown: sport, time, court and club, the caller's friends who accepted (no one else), and whether the caller is in it (any participant row that is not declined). Never price, payments or people who are not the caller's friends.
+

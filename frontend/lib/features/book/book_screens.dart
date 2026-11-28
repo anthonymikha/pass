@@ -122,9 +122,9 @@ class _BookScreenState extends State<BookScreen> {
 
   @override
   Widget build(BuildContext context) => PassScaffold(
-        title: 'Book',
+        title: 'Play',
         children: [
-          const LargeTitleHeader(kicker: 'Book a session', title: 'What are we playing?'),
+          const LargeTitleHeader(kicker: 'Play', title: 'What are we playing?'),
           PassSegmented<String>(
               values: const ['courts', 'coaches'],
               labelOf: (v) => v == 'courts' ? 'Courts' : 'Coaches',

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../features/auth/auth_screens.dart';
 import '../features/book/book_screens.dart';
 import '../features/club/club_screens.dart';
+import '../features/friends/friends_screens.dart';
 import '../features/profile/profile_screens.dart';
 import '../features/sessions/sessions_screens.dart';
 import '../widgets/app_shell.dart';
@@ -17,8 +18,8 @@ bool _under(String path, String root) => path == root || path.startsWith('$root/
 /// Auth guard; the Club tab is the club side's only (FE-11).
 String? guard(AppState s, String path) {
   if (!s.signedIn) return _publicPaths.contains(path) ? null : '/welcome';
-  if (path == '/' || _publicPaths.contains(path)) return '/book';
-  if (_under(path, '/club') && s.clubSide.isEmpty) return '/book';
+  if (path == '/' || _publicPaths.contains(path)) return '/friends';
+  if (_under(path, '/club') && s.clubSide.isEmpty) return '/friends';
   return null;
 }
 
@@ -41,7 +42,7 @@ GoRouter buildRouter(AppState state, {String initialLocation = '/'}) => GoRouter
       refreshListenable: state,
       redirect: (context, st) => guard(state, st.uri.path),
       routes: [
-        GoRoute(path: '/', redirect: (_, __) => '/book'),
+        GoRoute(path: '/', redirect: (_, __) => '/friends'),
         GoRoute(path: '/welcome', pageBuilder: (c, st) => _root(st, const WelcomeScreen())),
         GoRoute(path: '/signin', pageBuilder: (c, st) => _push(st, const SignInScreen())),
         GoRoute(path: '/signup', pageBuilder: (c, st) => _push(st, const SignUpScreen())),
@@ -51,6 +52,15 @@ GoRouter buildRouter(AppState state, {String initialLocation = '/'}) => GoRouter
         StatefulShellRoute.indexedStack(
           builder: (context, st, shell) => AppShell(shell: shell),
           branches: [
+            StatefulShellBranch(routes: [
+              GoRoute(path: '/friends', pageBuilder: (c, st) => _root(st, const FriendsScreen()), routes: [
+                GoRoute(path: 'add', pageBuilder: (c, st) => _push(st, const AddFriendsScreen())),
+                GoRoute(path: 'chats', pageBuilder: (c, st) => _push(st, const ChatsScreen()), routes: [
+                  GoRoute(path: ':id', pageBuilder: (c, st) => _push(st, ChatScreen(id: _id(st)))),
+                ]),
+                GoRoute(path: ':id', pageBuilder: (c, st) => _push(st, FriendScreen(id: _id(st)))),
+              ]),
+            ]),
             StatefulShellBranch(routes: [
               GoRoute(path: '/book', pageBuilder: (c, st) => _root(st, const BookScreen()), routes: [
                 GoRoute(path: 'clubs/:id', pageBuilder: (c, st) => _push(st, ClubScreen(id: _id(st)))),

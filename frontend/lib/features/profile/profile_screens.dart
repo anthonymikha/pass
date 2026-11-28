@@ -1,5 +1,6 @@
-// Profile tab (FE-10): name, phone, time zone; "I am a coach" with bio and coach rate (FE-4, USD per hour);
-// create a club (FE-3: base currency USD); log out (ACC-31); delete account (ACC-33).
+// Profile tab (FE-10), laid out like iOS's Apple Account page: avatar, name and email on top, then grouped
+// rows. Name, phone, time zone; "Coach" with bio and coach rate (FE-4, USD per hour); create a club (FE-3: base
+// currency USD); log out (ACC-31); delete account (ACC-33). One Save in the nav bar, shown only with unsaved edits.
 import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,6 +13,7 @@ import '../../widgets/alerts.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/layout.dart';
 import '../../widgets/scaffold.dart';
+import '../../widgets/svg_icon.dart';
 import '../shared.dart';
 
 EdgeInsets get _buttonMargin => const EdgeInsets.fromLTRB(PassSpace.gutter, PassSpace.lg, PassSpace.gutter, 0);
@@ -33,12 +35,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late final _rate = TextEditingController(text: s.me?.coachRate == null ? '' : money(s.me!.coachRate, 'USD').split(' ').first);
   bool _busy = false;
 
-  /// The Save buttons light up only when there is something to save.
-  bool get _profileChanged =>
-      s.me != null && (_name.text.trim() != s.me!.fullName || _phone.text.trim() != s.me!.phone || _zone != s.me!.timezone);
-  bool get _coachingChanged =>
-      s.me != null &&
-      (_bio.text.trim() != s.me!.coachBio || double.tryParse(_rate.text.trim()) != double.tryParse(s.me!.coachRate ?? ''));
+  /// Save shows only when there is something to save, and a name to save.
+  bool get _changed {
+    final me = s.me;
+    if (me == null || _name.text.trim().isEmpty) return false;
+    return _name.text.trim() != me.fullName ||
+        _phone.text.trim() != me.phone ||
+        _zone != me.timezone ||
+        (_coach &&
+            (_bio.text.trim() != me.coachBio ||
+                double.tryParse(_rate.text.trim()) != double.tryParse(me.coachRate ?? '')));
+  }
 
   @override
   void dispose() {
@@ -49,13 +56,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
-  Future<void> _save(Map<String, Object?> fields, {String? done}) async {
+  Future<void> _save(Map<String, Object?> fields) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _busy = true);
     try {
       await s.updateMe(fields);
-      if (mounted && done != null) {
-        await showPassAlert(context, title: done, actions: const [AlertAction('OK', kind: AlertKind.primary)]);
-      }
     } on ApiException catch (e) {
       if (mounted) await showErrorAlert(context, e, title: 'Not saved');
     } finally {
@@ -63,77 +68,110 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _saveAll() => _save({
+        'full_name': _name.text.trim(),
+        'phone': _phone.text.trim(),
+        'timezone': _zone,
+        if (_coach) ...{
+          'coach_bio': _bio.text.trim(),
+          'coach_rate': _rate.text.trim().isEmpty ? null : _rate.text.trim(),
+          'coach_currency': 'USD',
+        },
+      });
+
+  Future<void> _setCoach(bool v) async {
+    setState(() => _coach = v);
+    await _save({'is_coach': v, if (v) 'coach_currency': 'USD'});
+    if (mounted) setState(() => _coach = s.me?.isCoach ?? v); // back to the saved value if the save failed
+  }
+
   @override
   Widget build(BuildContext context) {
     final me = s.me;
+    final c = context.c;
+    void edited(String _) => setState(() {});
     return PassScaffold(
-      title: 'Profile',
+      title: me?.fullName ?? 'Profile',
+      trailing: AnimatedSwitcher(
+        duration: PassMotion.normal,
+        child: !_changed
+            ? const SizedBox.shrink()
+            : Pressable(
+                onTap: _busy ? null : _saveAll,
+                child: Container(
+                  height: PassSpace.glassButton,
+                  constraints: const BoxConstraints(minWidth: 72),
+                  padding: const EdgeInsets.symmetric(horizontal: PassSpace.lg),
+                  decoration: BoxDecoration(color: c.tint, borderRadius: BorderRadius.circular(PassRadii.pill)),
+                  child: Center(
+                    widthFactor: 1,
+                    child: _busy
+                        ? const CupertinoActivityIndicator(color: PassColors.white, radius: 9)
+                        : Text('Save', style: PassText.headline.copyWith(color: PassColors.white)),
+                  ),
+                ),
+              ),
+      ),
       children: [
-        LargeTitleHeader(title: me?.fullName ?? 'Profile', subtitle: me?.email),
-        const CapsHeader('Profile'),
+        if (me != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(PassSpace.gutter, PassSpace.xs, PassSpace.gutter, PassSpace.xxl),
+            child: Column(children: [
+              FaceAvatar(name: me.fullName, size: 96),
+              const SizedBox(height: PassSpace.ml),
+              Text(me.fullName, textAlign: TextAlign.center, style: PassText.title1.copyWith(color: c.label)),
+              const SizedBox(height: PassSpace.xs),
+              Text(me.email, textAlign: TextAlign.center, style: PassText.subhead.copyWith(color: c.label2)),
+            ]),
+          ),
         GroupedCard(inset: 0, children: [
-          FormFieldRow(label: 'Name', controller: _name, onChanged: (_) => setState(() {})),
+          FormFieldRow(label: 'Name', controller: _name, placeholder: 'Required', onChanged: edited),
           FormFieldRow(
               label: 'Phone',
               controller: _phone,
               placeholder: 'Optional',
               keyboardType: TextInputType.phone,
-              onChanged: (_) => setState(() {})),
+              onChanged: edited),
           PickerRow(label: 'Time zone', options: zoneNames(), value: _zone, onChanged: (v) => setState(() => _zone = v)),
         ]),
-        PassButton('Save profile',
-            kind: PassButtonKind.secondary,
-            margin: _buttonMargin,
-            enabled: _profileChanged,
-            busy: _busy,
-            onPressed: () => _save({'full_name': _name.text.trim(), 'phone': _phone.text.trim(), 'timezone': _zone},
-                done: 'Profile saved')),
         const CapsHeader('Coaching'),
         GroupedCard(inset: 0, children: [
           ListRow(
-              label: 'I am a coach',
-              trailing: PassSwitch(
-                  value: _coach,
-                  onChanged: (v) {
-                    setState(() => _coach = v);
-                    _save({'is_coach': v, if (v) 'coach_currency': 'USD'});
-                  })),
+              leading: const IconTile(PassIcons.team, color: PassColors.systemIndigo),
+              label: 'Coach',
+              trailing: PassSwitch(value: _coach, onChanged: _busy ? null : _setCoach)),
           if (_coach) ...[
-            FormFieldRow(label: 'Bio', controller: _bio, placeholder: 'What you coach', onChanged: (_) => setState(() {})),
+            FormFieldRow(label: 'Bio', controller: _bio, placeholder: 'What you coach', onChanged: edited),
             FormFieldRow(
                 label: 'Rate',
                 controller: _rate,
                 placeholder: 'USD per hour',
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                onChanged: (_) => setState(() {})),
+                onChanged: edited),
           ],
         ]),
-        if (_coach) ...[
-          const FootnoteText('Players see your rate as a guide: you set the coach fee of each session when you '
-              'confirm it. USD per hour.'),
-          PassButton('Save coaching',
-              kind: PassButtonKind.secondary,
-              margin: _buttonMargin,
-              enabled: _coachingChanged,
-              busy: _busy,
-              onPressed: () => _save({
-                    'coach_bio': _bio.text.trim(),
-                    'coach_rate': _rate.text.trim().isEmpty ? null : _rate.text.trim(),
-                    'coach_currency': 'USD',
-                  }, done: 'Coaching saved')),
-        ],
+        FootnoteText(_coach
+            ? 'Players see your rate as a guide: you set the coach fee of each session when you confirm it.'
+            : 'Turn on so players find you in Play and can ask you to train them.'),
         const CapsHeader('Club'),
         GroupedCard(inset: 0, children: [
-          ListRow(label: 'Create a club', trailing: const Chevron(), onTap: () => context.push('/profile/new-club')),
-        ]),
-        const CapsHeader('Account'),
-        GroupedCard(inset: 0, children: [
-          ListRow(label: 'Log out', labelColor: context.c.tint, onTap: s.logout),
           ListRow(
-              label: 'Delete account',
-              labelColor: PassColors.destructive,
-              onTap: () => context.push('/profile/delete')),
+              leading: const IconTile(PassIcons.home, color: PassColors.systemGreen),
+              label: 'Create a club',
+              trailing: const Chevron(),
+              onTap: () => context.push('/profile/new-club')),
         ]),
+        const SizedBox(height: PassSpace.xxxl),
+        GroupedCard(inset: 0, children: [
+          ListRow(label: 'Log out', center: true, labelColor: PassColors.destructive, onTap: s.logout),
+        ]),
+        Center(
+          child: PassLink('Delete account',
+              color: c.label2,
+              style: PassText.footnote,
+              padding: const EdgeInsets.all(PassSpace.l),
+              onTap: () => context.push('/profile/delete')),
+        ),
       ],
     );
   }

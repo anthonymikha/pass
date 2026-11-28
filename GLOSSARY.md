@@ -23,6 +23,13 @@ _Avoid_: owner
 Passing a team, with its team training that has not started yet, from one team coach to another.
 _Avoid_: transfer, change of owner
 
+**Bump**:
+A one-tap nudge to a friend, "Bump! Want to play?", sent as a message in your direct chat. Named after the Bump app.
+_Avoid_: poke, nudge, ping
+
+**Free together**:
+The times in the next 7 days, between 07:00 and 23:00, when you and a friend are both free (AVL-26).
+
 **Play group**:
 Friends who play together, run by the person who created it.
 

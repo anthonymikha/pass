@@ -5,8 +5,9 @@ but the real accounts and the lookup data (sports, default commissions, exercise
 random seed taken from this file: clubs in six cities, each with its own prices, opening hours, courts, amenities,
 rentables, closures and offers; owners and staff; coaches, each with their own sports, clubs, rate and currency, working
 days and hours, and bio; players with favourite sports and how much they play; teams; and court bookings, training and
-training requests from two weeks ago to a month ahead. Only what the app shows: no payments (the scheduler bills the
-past sessions itself), chat messages, wellness or video.
+training requests from two weeks ago to a month ahead; friends (people who played together), friend requests,
+busy hours, and bumps and chats between friends. Only what the app shows: no payments (the scheduler bills the past
+sessions itself), wellness or video.
 
 Otherwise it only sets the demo accounts' password again. They are first.last@pass-demo.example, plus owner@, staff@,
 coach@ and player@ with the richest data; the password is DEMO_PASSWORD (empty: nobody can sign in as them).
@@ -31,7 +32,7 @@ from billing.models import Payment
 from bookings.models import Recording, Session, SessionParticipant, SessionRental
 from bookings.services import _closed_ranges, best_offer, offered_slots
 from chat.models import Chat, Message
-from chat.services import add_chat_member
+from chat.services import add_chat_member, open_direct
 from teams.models import Group, GroupMember
 from teams.services import create_group
 from venues.models import Club, ClubMember, Court, CourtBlockout, CourtRate, Discount, Equipment, Sport
@@ -232,6 +233,7 @@ class Demo:
         SessionRental.objects.bulk_create(
             [SessionRental(session=s, equipment=e, quantity=q, price=p, status=st) for s, _, lines in self.sessions
              for e, q, p, st in lines], batch_size=1000)
+        self.social()
         return (f"{Club.objects.count()} clubs, {Court.objects.count()} courts, "
                 f"{User.objects.filter(is_coach=True).count()} coaches, {len(sessions)} sessions")
 
@@ -291,6 +293,63 @@ class Demo:
             teachers = [c for c in coaches if club in c.demo_clubs]
             for court in club.demo_courts:
                 self.court_sessions(court, club, players, teachers)
+
+    # ---- friends (social pivot) ----
+
+    def social(self):
+        """Players who played together become friends (player@ with almost everyone), a few friend requests each
+        way for player@, evening and work-hour block-outs so "free together" varies, and bumps and chats."""
+        rng = self.rng
+        pairs = set()
+        for _, people, _ in self.sessions:
+            humans = sorted((u for u, st in people.items() if st == ACCEPTED and u.email), key=lambda u: u.pk)
+            for i, a in enumerate(humans):
+                for b in humans[i + 1:]:
+                    pairs.add((a, b))
+        me = User.objects.get(email=f"player@{DOMAIN}")
+        friends = [(a, b) for a, b in pairs if rng.random() < (0.85 if me in (a, b) else 0.3)]
+        Connection.objects.bulk_create([Connection(user=a, other_user=b, type=Connection.Type.FRIEND,
+                                                   status=Connection.Status.ACCEPTED) for a, b in friends])
+        mine = {b if a == me else a for a, b in friends if me in (a, b)}
+        strangers = [u for u in User.objects.filter(email__endswith=f"@{DOMAIN}", timezone=me.timezone).exclude(
+            email__startswith="seed-").exclude(pk=me.pk).exclude(pk__in=[u.pk for u in mine])[:40]]
+        for k, other in enumerate(rng.sample(strangers, min(5, len(strangers)))):
+            a, b = (other, me) if k < 3 else (me, other)  # three asking player@, two asked by player@
+            Connection.objects.create(user=a, other_user=b, type=Connection.Type.FRIEND)
+
+        today = self.now.date()
+        blocks = []
+        for user in {u for pair in friends for u in pair}:
+            if rng.random() < 0.6:  # office hours on weekdays
+                for d in range(5):
+                    blocks.append(UserBlockout(user=user, starts_on=today + DAY * ((d - today.weekday()) % 7),
+                                               start_time=t(rng.choice([8, 9])), end_time=t(rng.choice([16, 17, 18])),
+                                               repeat=UserBlockout.Repeat.WEEKLY))
+            if rng.random() < 0.4:  # one busy evening a week
+                blocks.append(UserBlockout(user=user, starts_on=today + DAY * rng.randint(0, 6),
+                                           start_time=t(rng.choice([18, 19])), end_time=t(22),
+                                           repeat=UserBlockout.Repeat.WEEKLY))
+        UserBlockout.objects.bulk_create(blocks)
+
+        lines = [
+            ("Bump! Free tonight?", "Yes! After 7 works"), ("Court at 8?", "In. I'll bring balls"),
+            ("Bump! Rematch this week?", "You're on. Thursday?"), ("Good game today", "Same time next week?"),
+            ("Anyone up for doubles Saturday?", "Count me in"), ("Bump!", "Haha hey, what's up?"),
+            ("Saw you're playing padel tomorrow, room for one more?", "Always, I'll add you"),
+        ]
+        talks = rng.sample(sorted(mine, key=lambda u: u.pk), min(6, len(mine)))
+        for k, friend in enumerate(talks):
+            chat, _ = open_direct(me, friend)
+            first, reply = lines[k % len(lines)]
+            when = self.now - datetime.timedelta(minutes=rng.randint(5, 60 * 24 * 3))
+            people = [friend, me] if k % 2 else [me, friend]  # who started
+            sent = [Message.objects.create(chat=chat, sender=people[0], body=first),
+                    Message.objects.create(chat=chat, sender=people[1], body=reply)]
+            for n, m in enumerate(sent):
+                Message.objects.filter(pk=m.pk).update(created_at=when + datetime.timedelta(minutes=3 * n))
+            if people[1] == friend and k < 4:  # some unread
+                continue
+            chat.members.filter(user=me).update(last_read_at=self.now)
 
     # ---- people ----
 

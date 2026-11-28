@@ -77,13 +77,13 @@ class _SessionsScreenState extends State<SessionsScreen> {
   Widget build(BuildContext context) {
     final coach = AppState.instance.me?.isCoach == true;
     return PassScaffold(
-      title: 'Sessions',
+      title: 'Plans',
       onRefresh: () async {
         await _loader.currentState?.reload();
         await AppState.instance.refresh();
       },
       children: [
-        const LargeTitleHeader(kicker: 'Sessions', title: 'Your schedule'),
+        const LargeTitleHeader(kicker: 'Plans', title: "What's coming up"),
         if (coach)
           ApiLoader<List<dynamic>>(
             key: ValueKey('requests-${AppState.instance.requestCount}'),
@@ -111,7 +111,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
           builder: (context, data, _) {
             final list = asMaps(data).where((s) => !_isRequestToMe(s)).toList();
             if (list.isEmpty) {
-              return EmptyText(_tab == 'upcoming' ? 'Nothing booked yet. Find a court or a coach in Book.' : 'No past sessions.');
+              return EmptyText(_tab == 'upcoming' ? 'Nothing booked yet. Find a court or a coach in Play.' : 'No past sessions.');
             }
             return GroupedCard(inset: 0, children: [for (final s in list) _row(context, s)]);
           },

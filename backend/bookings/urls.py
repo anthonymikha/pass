@@ -29,5 +29,7 @@ urlpatterns = [
     path("sessions/<int:pk>/withdraw/", views.TrainingWithdrawView.as_view()),
     path("users/<int:pk>/availability/", views.AvailabilityView.as_view(who=services.availability_user)),
     path("groups/<int:pk>/availability/", views.AvailabilityView.as_view(who=services.availability_group)),
+    path("friends/<int:pk>/availability/", views.AvailabilityView.as_view(who=services.availability_friend)),
+    path("friends/plans/", views.FriendPlansView.as_view()),
     path("me/sessions/", views.MySessionsView.as_view()),
 ]

@@ -654,6 +654,38 @@ def availability_group(asker, pk):
     return [m.user for m in GroupMember.objects.filter(group=group, status=GroupMember.Status.ACTIVE).select_related("user")]
 
 
+def availability_friend(asker, pk):
+    """AVL-25: a friend asks when they and the friend are both free. Anyone else: 404."""
+    friend = friends_of(asker).filter(pk=pk).first()
+    if friend is None:
+        raise NotFound()
+    return [asker, friend]
+
+
+def friend_plans(user):
+    """FRD-1: play sessions in the next 7 days, requested or confirmed, that a friend of `user` has accepted.
+    Each with the friends in it (accepted) and whether `user` is in it too."""
+    friends = {u.pk: u for u in friends_of(user)}
+    now = timezone.now()
+    rows = SessionParticipant.objects.filter(
+        user_id__in=friends, status=ACCEPTED, session__kind=Session.Kind.PLAY,
+        session__status__in=[Session.Status.REQUESTED, Session.Status.CONFIRMED],
+        session__starts_at__gte=now, session__starts_at__lt=now + datetime.timedelta(days=7),
+    ).select_related("session__sport", "session__court__club").order_by("session__starts_at", "session_id", "user_id")
+    plans = {}
+    for row in rows:
+        s = row.session
+        if s.pk not in plans:
+            plans[s.pk] = {
+                "id": s.pk, "sport": s.sport.name, "starts_at": s.starts_at, "ends_at": s.ends_at,
+                "court": s.court.name if s.court else None,
+                "club": {"id": s.court.club_id, "name": s.court.club.name} if s.court else None,
+                "friends": [], "with_me": s.participants.filter(user=user).exclude(status=DECLINED).exists(),
+            }
+        plans[s.pk]["friends"].append({"id": row.user_id, "full_name": friends[row.user_id].full_name})
+    return list(plans.values())
+
+
 def _busy(user, start, end):
     """AVL-20: block-outs in the user's own timezone, and confirmed sessions of the user, as (start, end) UTC pairs."""
     tz = zoneinfo.ZoneInfo(user.timezone)
