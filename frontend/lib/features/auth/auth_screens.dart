@@ -119,7 +119,7 @@ class _SignInScreenState extends State<SignInScreen> {
       );
 }
 
-/// Sign-up, one question per screen: first name, last name, email, password. The rest is onboarding.
+/// Sign-up, one thing per screen and no questions, the fields say it: name, email, password. The rest is onboarding.
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
 
@@ -139,9 +139,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
   static final _emailShape = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
   bool get _ok => switch (_step) {
-        0 => _first.text.trim().isNotEmpty,
-        1 => _last.text.trim().isNotEmpty,
-        2 => _emailShape.hasMatch(_email.text.trim()),
+        0 => _first.text.trim().isNotEmpty && _last.text.trim().isNotEmpty,
+        1 => _emailShape.hasMatch(_email.text.trim()),
         _ => _pass.text.length >= 8,
       };
 
@@ -162,7 +161,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   Future<void> _next() async {
     if (!_ok || _busy) return;
-    if (_step < 3) return _go(_step + 1);
+    if (_step < 2) return _go(_step + 1);
     setState(() => _busy = true);
     try {
       await AppState.instance
@@ -171,7 +170,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       final body = e.body;
-      if (body is Map && body.containsKey('email')) _go(2);
+      if (body is Map && body.containsKey('email')) _go(1);
       await showErrorAlert(context, e, title: 'Sign up failed');
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -183,59 +182,44 @@ class _SignUpScreenState extends State<SignUpScreen> {
     final c = context.c;
     void changed(String _) => setState(() {});
     void submit(String _) => _next();
-    final (title, subtitle, field) = switch (_step) {
-      0 => (
-          "What's your first name?",
-          'Friends find you by your name.',
+    final field = switch (_step) {
+      0 => Column(key: const ValueKey('name'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           BigField(
               controller: _first,
               placeholder: 'First name',
               words: true,
               autofillHints: const [AutofillHints.givenName],
               onChanged: changed,
-              onSubmitted: submit),
-        ),
-      1 => (
-          'And your last name, ${_first.text.trim()}?',
-          null,
+              onSubmitted: (_) => FocusScope.of(context).nextFocus()),
           BigField(
               controller: _last,
               placeholder: 'Last name',
               words: true,
+              focus: false,
               autofillHints: const [AutofillHints.familyName],
               onChanged: changed,
               onSubmitted: submit),
-        ),
-      2 => (
-          "What's your email?",
-          'You sign in with it. We never show it to anyone.',
-          BigField(
-              controller: _email,
-              placeholder: 'you@example.com',
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              onChanged: changed,
-              onSubmitted: submit),
-        ),
-      _ => (
-          'Pick a password',
-          'At least 8 characters.',
-          BigField(
-              controller: _pass,
-              placeholder: 'Password',
-              obscure: true,
-              autofillHints: const [AutofillHints.newPassword],
-              onChanged: changed,
-              onSubmitted: submit),
-        ),
+        ]),
+      1 => BigField(
+          controller: _email,
+          placeholder: 'Email',
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
+          onChanged: changed,
+          onSubmitted: submit),
+      _ => BigField(
+          controller: _pass,
+          placeholder: 'Password, 8+ characters',
+          obscure: true,
+          autofillHints: const [AutofillHints.newPassword],
+          onChanged: changed,
+          onSubmitted: submit),
     };
     return StepFrame(
       step: _step,
-      count: 4,
+      count: 3,
       forward: _forward,
-      title: title,
-      subtitle: subtitle,
-      button: _step == 3 ? 'Create account' : 'Continue',
+      button: _step == 2 ? 'Create account' : 'Continue',
       enabled: _ok,
       busy: _busy,
       onBack: _back,

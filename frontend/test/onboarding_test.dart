@@ -18,11 +18,11 @@ void main() {
     });
     await startApp(tester, api, '/friends', me: me);
 
-    expect(find.text('Nice to meet you, Pat! When were you born?'), findsOneWidget);
+    expect(find.text('Hi Pat! Birthday?'), findsOneWidget);
     await tapText(tester, 'Skip');
     await tapText(tester, 'Female'); // moves on by itself
     await settle(tester);
-    expect(find.text('How tall are you?'), findsOneWidget);
+    expect(find.text('Height'), findsOneWidget);
     await tapText(tester, 'Continue'); // takes the height shown
     await tapText(tester, 'Padel');
     await tapText(tester, 'Continue');
@@ -32,6 +32,6 @@ void main() {
     expect(api.calls('PATCH', '/api/me/').single.body, {
       'sex': 'female', 'height_cm': '170', 'sports': [1], 'activity_level': 'regular', 'onboarded': true,
     });
-    expect(find.text('How active are you?'), findsNothing); // the router left onboarding
+    expect(find.text('How active?'), findsNothing); // the router left onboarding
   });
 }

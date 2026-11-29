@@ -26,10 +26,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static const _count = 5;
   static const _minHeight = 100, _maxHeight = 230;
   static const _activity = [
-    ('light', 'Easy going', 'Once a week or less'),
-    ('regular', 'Regular', '2 to 3 times a week'),
-    ('active', 'Very active', '4 or more times a week'),
-    ('athlete', 'Athlete', 'I train every day or compete'),
+    ('light', 'Light', 'Once a week or less'),
+    ('regular', 'Regular', '2–3 times a week'),
+    ('active', 'Very active', '4+ times a week'),
+    ('athlete', 'Athlete', 'Every day'),
   ];
 
   int _step = 0;
@@ -130,19 +130,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final (title, subtitle, child) = switch (_step) {
-      0 => ('Nice to meet you, $_first! When were you born?', 'Coaches use your age to set the right load.', _birthday()),
-      1 => ('What is your gender?', 'Used for your training and recovery numbers.', _gender()),
-      2 => ('How tall are you?', 'Scroll to your height.', _heightPicker()),
-      3 => ('What do you play?', 'Pick all that apply. We use it to suggest courts, coaches and friends.', _sportsGrid()),
-      _ => ('How active are you?', 'On a normal week, counting every sport.', _activityList()),
+    final (title, child) = switch (_step) {
+      0 => ('Hi $_first! Birthday?', _birthday()),
+      1 => ('Gender', _gender()),
+      2 => ('Height', _heightPicker()),
+      3 => ('Your sports', _sportsGrid()),
+      _ => ('How active?', _activityList()),
     };
     return StepFrame(
       step: _step,
       count: _count,
       forward: _forward,
       title: title,
-      subtitle: subtitle,
       button: _step == _count - 1 ? "Let's go" : 'Continue',
       enabled: _answered,
       busy: _busy,
@@ -157,14 +156,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final c = context.c;
     final initial = _born ?? DateTime(_today.year - 25, _today.month, 1);
     return Column(children: [
-      AnimatedSwitcher(
-        duration: PassMotion.fast,
-        child: Text(
-          _born == null ? 'Scroll to your birthday' : "You're ${ageOn(_born!, _today)}",
-          key: ValueKey(_born == null ? -1 : ageOn(_born!, _today)),
-          style: (_born == null ? PassText.title3 : PassText.stat).copyWith(color: _born == null ? c.label3 : c.tint),
-        ),
-      ),
+      // Same look as the height screen: a big grey dash until a date is picked, then the age.
+      Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic, children: [
+        Text(_born == null ? '–' : '${ageOn(_born!, _today)}',
+            style: PassText.stat.copyWith(fontSize: 56, color: _born == null ? c.label3 : c.tint)),
+        const SizedBox(width: PassSpace.xs),
+        Text('years', style: PassText.statUnit.copyWith(color: c.label2)),
+      ]),
       const SizedBox(height: PassSpace.xxl),
       Container(
         height: 216,

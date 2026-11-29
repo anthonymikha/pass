@@ -14,7 +14,7 @@ class StepFrame extends StatelessWidget {
     required this.step,
     required this.count,
     required this.forward,
-    required this.title,
+    this.title,
     required this.child,
     required this.button,
     required this.onNext,
@@ -30,7 +30,10 @@ class StepFrame extends StatelessWidget {
 
   /// Which way the last move went, so the new step slides in from the right side.
   final bool forward;
-  final String title, button;
+  final String button;
+
+  /// Null on screens where the field says it all.
+  final String? title;
   final String? subtitle;
   final Widget child;
   final bool enabled, busy;
@@ -104,13 +107,14 @@ class StepFrame extends StatelessWidget {
                     physics: const BouncingScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(PassSpace.gutter, PassSpace.xxl, PassSpace.gutter, PassSpace.xxl),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Text(title, style: PassText.largeTitle.copyWith(color: c.label, letterSpacing: -0.4)),
+                      if (title != null)
+                        Text(title!, style: PassText.largeTitle.copyWith(color: c.label, letterSpacing: -0.4)),
                       if (subtitle != null)
                         Padding(
                           padding: const EdgeInsets.only(top: PassSpace.sm),
                           child: Text(subtitle!, style: PassText.body.copyWith(color: c.label2)),
                         ),
-                      const SizedBox(height: PassSpace.xxxl),
+                      if (title != null) const SizedBox(height: PassSpace.xxxl),
                       child,
                     ]),
                   ),
@@ -168,10 +172,14 @@ class BigField extends StatefulWidget {
     this.autofillHints,
     this.obscure = false,
     this.words = false,
+    this.focus = true,
   });
 
   final TextEditingController controller;
   final String placeholder;
+
+  /// Takes focus on arrival (only the first field of a screen).
+  final bool focus;
   final ValueChanged<String> onChanged, onSubmitted;
   final TextInputType? keyboardType;
   final Iterable<String>? autofillHints;
@@ -188,7 +196,7 @@ class _BigFieldState extends State<BigField> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _focus.requestFocus() : null);
+    if (widget.focus) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _focus.requestFocus() : null);
   }
 
   @override
@@ -201,9 +209,7 @@ class _BigFieldState extends State<BigField> {
   Widget build(BuildContext context) {
     final c = context.c;
     final w = widget;
-    return Container(
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.sep, width: 1))),
-      child: CupertinoTextField.borderless(
+    return CupertinoTextField.borderless(
         controller: w.controller,
         focusNode: _focus,
         placeholder: w.placeholder,
@@ -220,7 +226,6 @@ class _BigFieldState extends State<BigField> {
         style: PassText.title1.copyWith(color: c.label),
         placeholderStyle: PassText.title1.copyWith(color: c.label3),
         cursorColor: c.tint,
-      ),
     );
   }
 }
