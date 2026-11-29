@@ -86,6 +86,12 @@ class _SessionsScreenState extends State<SessionsScreen> {
     final coach = AppState.instance.me?.isCoach == true;
     return PassScaffold(
       title: 'Plans',
+      trailing: GlassCircleButton(
+        semanticLabel: 'Add',
+        onTap: () => _add(context),
+        child: SvgIcon(PassIcons.plus,
+            color: context.c.label, viewBox: const Size(14, 14), width: 16, height: 16, stroke: 2.2),
+      ),
       // The screen doesn't scroll: the calendar fills it and only its hours scroll.
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const LargeTitleHeader(kicker: 'Plans', title: "What's coming up"),
@@ -156,7 +162,8 @@ class _SessionsScreenState extends State<SessionsScreen> {
     final now = DateTime.now();
     final days = [for (var n = 0; n < _days; n++) _day(n)];
     final blocks = [
-      for (final d in days) ...blockoutsOn(blockouts, d).map((r) => _Block(r.$1, r.$2, r.$3, _Kind.blocked)),
+      for (final d in days)
+        for (final (start, end, label, id) in blockoutsOn(blockouts, d)) _Block(start, end, label, _Kind.blocked, id: id),
       for (final s in sessions)
         if (s['status'] != 'cancelled')
           _Block(
@@ -192,6 +199,14 @@ class _SessionsScreenState extends State<SessionsScreen> {
           height: hours * hourHeight,
           decoration: BoxDecoration(border: Border(left: BorderSide(color: c.sep, width: PassSpace.hairline))),
           child: Stack(clipBehavior: Clip.none, children: [
+            // A tap on free time offers to fill that hour.
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (d) => _add(context,
+                    at: DateTime(day.year, day.month, day.day, from + (d.localPosition.dy / hourHeight).floor())),
+              ),
+            ),
             for (var h = 1; h < to - from; h++)
               Positioned(
                   top: h * hourHeight, left: 0, right: 0, child: Container(height: PassSpace.hairline, color: c.sep)),
@@ -204,7 +219,11 @@ class _SessionsScreenState extends State<SessionsScreen> {
                 child: _blockView(context, b),
               ),
             if (day == _today())
-              Positioned(top: y(day, now), left: 0, right: 0, child: Container(height: 2, color: c.tint)),
+              Positioned(
+                  top: y(day, now),
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(child: Container(height: 2, color: c.tint))),
           ]),
         ),
       );
@@ -301,7 +320,37 @@ class _SessionsScreenState extends State<SessionsScreen> {
           overflow: TextOverflow.fade,
           style: PassText.caption2.copyWith(color: fg, fontWeight: PassText.medium)),
     );
-    return b.id == null ? box : Pressable(onTap: () => context.push('/sessions/${b.id}'), child: box);
+    return Pressable(
+        onTap: () => context.push(b.kind == _Kind.blocked ? '/sessions/blockouts/${b.id}' : '/sessions/${b.id}'),
+        child: box);
+  }
+
+  /// The add menu: block out time (at the tapped hour, if any), book a court, or train with a coach.
+  Future<void> _add(BuildContext context, {DateTime? at}) async {
+    final c = context.c;
+    Widget option(BuildContext ctx, String title, String route) => ListRow(
+          label: title,
+          trailing: const Chevron(),
+          onTap: () {
+            Navigator.of(ctx).pop();
+            route.startsWith('/book') ? context.go(route) : context.push(route);
+          },
+        );
+    await showPassSheet<void>(
+      context,
+      (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(PassSpace.sm, PassSpace.xs, PassSpace.sm, PassSpace.ml),
+          child: Text(
+              at == null ? 'Add to your plans' : '${relativeDay(DateTime(at.year, at.month, at.day), _today())} · ${hm(at)}',
+              style: PassText.headline.copyWith(color: c.label)),
+        ),
+        option(ctx, 'Block out time',
+            '/sessions/blockouts/new${at == null ? '' : '?start=${Uri.encodeQueryComponent(iso(at))}'}'),
+        option(ctx, 'Book a court', '/book?mode=courts'),
+        option(ctx, 'Train with a coach', '/book?mode=coaches'),
+      ]),
+    );
   }
 
   /// A training request to me, tinted.
@@ -349,22 +398,22 @@ enum _Kind {
 }
 
 class _Block {
-  _Block(this.start, this.end, this.title, this.kind, {this.id});
+  _Block(this.start, this.end, this.title, this.kind, {required this.id});
   final DateTime start, end;
   final String title;
   final _Kind kind;
-  final int? id;
+  final int id; // a session's, or a block-out's when kind is blocked
 }
 
-/// (start, end, label) of each block-out occurring on [day], mirroring `Blockout.occurs_on` on the server.
+/// (start, end, label, id) of each block-out occurring on [day], mirroring `Blockout.occurs_on` on the server.
 /// ponytail: wall times read in the device's zone; the server uses the profile's. Same for nearly everyone.
-List<(DateTime, DateTime, String)> blockoutsOn(List<Map<String, dynamic>> blockouts, DateTime day) {
+List<(DateTime, DateTime, String, int)> blockoutsOn(List<Map<String, dynamic>> blockouts, DateTime day) {
   DateTime time(String hms, DateTime d) {
     final p = hms.split(':');
     return DateTime(d.year, d.month, d.day, int.parse(p[0]), int.parse(p[1]));
   }
 
-  final out = <(DateTime, DateTime, String)>[];
+  final out = <(DateTime, DateTime, String, int)>[];
   for (final b in blockouts) {
     final first = DateTime.parse('${b['starts_on']}');
     final until = b['repeat_until'] == null ? null : DateTime.parse('${b['repeat_until']}');
@@ -379,7 +428,7 @@ List<(DateTime, DateTime, String)> blockoutsOn(List<Map<String, dynamic>> blocko
     final endTime = '${b['end_time']}';
     final end = endTime.startsWith('00:00') ? DateTime(day.year, day.month, day.day + 1) : time(endTime, day);
     final reason = '${b['reason'] ?? ''}';
-    out.add((time('${b['start_time']}', day), end, reason.isEmpty ? 'Blocked' : reason));
+    out.add((time('${b['start_time']}', day), end, reason.isEmpty ? 'Blocked' : reason, b['id'] as int));
   }
   return out;
 }

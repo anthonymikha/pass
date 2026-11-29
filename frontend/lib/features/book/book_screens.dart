@@ -92,14 +92,23 @@ Widget _coachRow(BuildContext context, Map<String, dynamic> coach) {
 }
 
 class BookScreen extends StatefulWidget {
-  const BookScreen({super.key});
+  const BookScreen({super.key, this.mode});
+
+  /// 'courts' or 'coaches' (from Plans' add menu); null keeps what's on screen.
+  final String? mode;
 
   @override
   State<BookScreen> createState() => _BookScreenState();
 }
 
 class _BookScreenState extends State<BookScreen> {
-  String _mode = 'courts';
+  late String _mode = widget.mode ?? 'courts';
+
+  @override
+  void didUpdateWidget(covariant BookScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.mode != null && widget.mode != old.mode) _mode = widget.mode!;
+  }
   final _q = TextEditingController();
   String _query = '';
   Set<int> _sports = {};

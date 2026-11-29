@@ -8,6 +8,7 @@ import '../features/book/book_screens.dart';
 import '../features/club/club_screens.dart';
 import '../features/friends/friends_screens.dart';
 import '../features/profile/profile_screens.dart';
+import '../features/sessions/blockout_screen.dart';
 import '../features/sessions/sessions_screens.dart';
 import '../widgets/app_shell.dart';
 import 'app_state.dart';
@@ -65,7 +66,10 @@ GoRouter buildRouter(AppState state, {String initialLocation = '/'}) => GoRouter
               ]),
             ]),
             StatefulShellBranch(routes: [
-              GoRoute(path: '/book', pageBuilder: (c, st) => _root(st, const BookScreen()), routes: [
+              GoRoute(
+                  path: '/book',
+                  pageBuilder: (c, st) => _root(st, BookScreen(mode: st.uri.queryParameters['mode'])),
+                  routes: [
                 GoRoute(path: 'clubs/:id', pageBuilder: (c, st) => _push(st, ClubScreen(id: _id(st)))),
                 GoRoute(path: 'courts/:id', pageBuilder: (c, st) => _push(st, CourtScreen(id: _id(st))), routes: [
                   GoRoute(path: 'times', pageBuilder: (c, st) => _push(st, TimesScreen(trip: Trip.of(_id(st), st.uri)))),
@@ -84,6 +88,11 @@ GoRouter buildRouter(AppState state, {String initialLocation = '/'}) => GoRouter
             ]),
             StatefulShellBranch(routes: [
               GoRoute(path: '/sessions', pageBuilder: (c, st) => _root(st, const SessionsScreen()), routes: [
+                GoRoute(
+                    path: 'blockouts/new',
+                    pageBuilder: (c, st) => _push(
+                        st, BlockoutScreen(start: DateTime.tryParse(st.uri.queryParameters['start'] ?? '')?.toLocal()))),
+                GoRoute(path: 'blockouts/:id', pageBuilder: (c, st) => _push(st, BlockoutScreen(id: _id(st)))),
                 GoRoute(path: ':id', pageBuilder: (c, st) => _push(st, SessionDetailScreen(id: _id(st))), routes: [
                   GoRoute(path: 'confirm', pageBuilder: (c, st) => _push(st, ConfirmTrainingScreen(id: _id(st)))),
                 ]),

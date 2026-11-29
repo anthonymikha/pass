@@ -186,6 +186,7 @@ class PassIcons {
 
   /// Stroked, viewBox 14×14, stroke 2.4
   static const close = 'M2 2l10 10M12 2 2 12';
+  static const plus = 'M7 1v12M1 7h12'; // viewBox 14x14
 
   /// Stroked, viewBox 10×16, stroke 1.8 (picker up/down chevrons)
   static const updown = 'M2 6l3-3 3 3M2 10l3 3 3-3';
