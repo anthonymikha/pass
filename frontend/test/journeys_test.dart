@@ -140,6 +140,7 @@ void main() {
     final api = FakeApi({
       'GET /api/me/clubs/': (_) => page([]),
       'GET /api/me/sessions/': (s) => page(s.query['status'] == 'requested' ? [request] : []),
+      'GET /api/me/blockouts/': (_) => page([]),
       'GET /api/sessions/7/': (_) => request,
       'GET /api/clubs/': (_) => page([{...club, 'distance_km': null, 'courts': [{'id': 1, 'name': 'Court 1'}]}]),
       'GET /api/clubs/1/courts/': (_) => page([courtRow]),

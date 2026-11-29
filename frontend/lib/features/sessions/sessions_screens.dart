@@ -1,4 +1,4 @@
-// Sessions tab (FE-10): my sessions, a coach's training requests (FE-8), a session's details with cancel,
+// Plans tab (FE-10): a three-day calendar of my sessions and block-outs, a coach's training requests (FE-8), a session's details with cancel,
 // withdraw and decline, and the coach's confirm screen (BOOK-21, FE-4). Personal times use the device's time zone.
 import 'dart:async';
 
@@ -14,6 +14,7 @@ import '../../widgets/controls.dart';
 import '../../widgets/layout.dart';
 import '../../widgets/loader.dart';
 import '../../widgets/scaffold.dart';
+import '../../widgets/svg_icon.dart';
 import '../shared.dart';
 
 ApiClient get _api => ApiClient.instance;
@@ -60,17 +61,24 @@ class SessionsScreen extends StatefulWidget {
 }
 
 class _SessionsScreenState extends State<SessionsScreen> {
-  String _tab = 'upcoming';
-  final _loader = GlobalKey<ApiLoaderState<List<dynamic>>>();
+  static const _days = 3;
+  static const _hourHeight = 44.0;
+  DateTime _first = _today();
+  final _loader = GlobalKey<ApiLoaderState<(List<dynamic>, List<dynamic>)>>();
 
-  /// Upcoming: starts from now, soonest first. Past: the 50 most recent, newest first (BOOK-66 lists oldest first).
-  Future<List<dynamic>> _load() async {
-    final now = iso(DateTime.now());
-    if (_tab == 'upcoming') return _api.getAll('/api/me/sessions/', query: {'from': now});
-    var page = asMap(await _api.get('/api/me/sessions/', query: {'to': now}));
-    final count = page['count'] as int;
-    if (count > 50) page = asMap(await _api.get('/api/me/sessions/', query: {'to': now, 'page': '${(count + 49) ~/ 50}'}));
-    return (page['results'] as List).reversed.toList();
+  static DateTime _today() {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day);
+  }
+
+  DateTime _day(int n) => DateTime(_first.year, _first.month, _first.day + n);
+
+  Future<(List<dynamic>, List<dynamic>)> _load() async {
+    final r = await Future.wait([
+      _api.getAll('/api/me/sessions/', query: {'from': iso(_first), 'to': iso(_day(_days))}),
+      _api.getAll('/api/me/blockouts/'),
+    ]);
+    return (r[0], r[1]);
   }
 
   @override
@@ -96,39 +104,197 @@ class _SessionsScreenState extends State<SessionsScreen> {
                   const EmptyText('No requests waiting for you.')
                 else
                   GroupedCard(inset: 0, children: [for (final s in mine) _row(context, s)]),
+                const SizedBox(height: PassSpace.ml),
               ]);
             },
           ),
-        PassSegmented<String>(
-            values: const ['upcoming', 'past'],
-            labelOf: (v) => v == 'upcoming' ? 'Upcoming' : 'Past',
-            selected: _tab,
-            onChanged: (v) => setState(() => _tab = v)),
-        const SizedBox(height: PassSpace.ml),
-        ApiLoader<List<dynamic>>(
+        _pager(context),
+        ApiLoader<(List<dynamic>, List<dynamic>)>(
           key: _loader,
+          version: _first,
           load: _load,
-          builder: (context, data, _) {
-            final list = asMaps(data).where((s) => !_isRequestToMe(s)).toList();
-            if (list.isEmpty) {
-              return EmptyText(_tab == 'upcoming' ? 'Nothing booked yet. Find a court or a coach in Play.' : 'No past sessions.');
-            }
-            return GroupedCard(inset: 0, children: [for (final s in list) _row(context, s)]);
-          },
+          builder: (context, data, _) => _calendar(context, asMaps(data.$1), asMaps(data.$2)),
         ),
       ],
     );
   }
 
-  /// pass_v1's schedule row: a day column, the title and times, the status; requests to me tinted.
+  /// "28 Nov – 30 Nov" with arrows that move three days at a time.
+  Widget _pager(BuildContext context) {
+    final c = context.c;
+    Widget arrow(String icon, Size box, int step, String label) => Pressable(
+          semanticLabel: label,
+          onTap: () => setState(() => _first = _day(step)),
+          child: SizedBox(
+            width: PassSpace.glassButton,
+            height: PassSpace.glassButton,
+            child: Center(child: SvgIcon(icon, color: c.tint, viewBox: box, width: 11, height: 18, stroke: 2.5)),
+          ),
+        );
+    final today = _today();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: PassSpace.gutter - PassSpace.sm),
+      child: Row(children: [
+        const SizedBox(width: PassSpace.sm),
+        Expanded(
+          child: Text('${dayLabel(_first).substring(4)} – ${dayLabel(_day(_days - 1)).substring(4)}',
+              style: PassText.headline.copyWith(color: c.label)),
+        ),
+        if (_first != today) PassLink('Today', onTap: () => setState(() => _first = today)),
+        arrow(PassIcons.back, const Size(12, 20), -_days, 'Previous days'),
+        arrow(PassIcons.chevronRight, const Size(8, 14), _days, 'Next days'),
+      ]),
+    );
+  }
+
+  Widget _calendar(BuildContext context, List<Map<String, dynamic>> sessions, List<Map<String, dynamic>> blockouts) {
+    final c = context.c;
+    final now = DateTime.now();
+    final days = [for (var n = 0; n < _days; n++) _day(n)];
+    final blocks = [
+      for (final d in days) ...blockoutsOn(blockouts, d).map((r) => _Block(r.$1, r.$2, r.$3, _Kind.blocked)),
+      for (final s in sessions)
+        if (s['status'] != 'cancelled')
+          _Block(
+            at('${s['starts_at']}'),
+            at('${s['ends_at']}'),
+            sessionTitle(s),
+            at('${s['ends_at']}').isBefore(now) || s['status'] == 'completed'
+                ? _Kind.done
+                : s['status'] == 'requested'
+                    ? _Kind.pending
+                    : _Kind.upcoming,
+            id: s['id'] as int,
+          ),
+    ];
+    // 07:00–22:00, stretched to fit anything earlier or later.
+    var from = 7, to = 22;
+    for (final b in blocks) {
+      if (b.start.hour < from) from = b.start.hour;
+      final endHour = b.end.day != b.start.day ? 24 : b.end.hour + (b.end.minute > 0 ? 1 : 0);
+      if (endHour > to) to = endHour;
+    }
+    double y(DateTime day, DateTime t) =>
+        (t.difference(day).inMinutes / 60 - from).clamp(0, (to - from).toDouble()) * _hourHeight;
+
+    Widget column(DateTime day) {
+      final next = DateTime(day.year, day.month, day.day + 1);
+      final mine = blocks.where((b) => b.start.isBefore(next) && b.end.isAfter(day)).toList()
+        ..sort((a, b) => a.kind == _Kind.blocked ? -1 : b.kind == _Kind.blocked ? 1 : 0); // sessions over block-outs
+      return Expanded(
+        child: Container(
+          height: (to - from) * _hourHeight,
+          decoration: BoxDecoration(border: Border(left: BorderSide(color: c.sep, width: PassSpace.hairline))),
+          child: Stack(clipBehavior: Clip.none, children: [
+            for (var h = 1; h < to - from; h++)
+              Positioned(
+                  top: h * _hourHeight, left: 0, right: 0, child: Container(height: PassSpace.hairline, color: c.sep)),
+            for (final b in mine)
+              Positioned(
+                top: y(day, b.start),
+                height: (y(day, b.end) - y(day, b.start)).clamp(18, double.infinity),
+                left: 2,
+                right: 2,
+                child: _blockView(context, b),
+              ),
+            if (day == _today())
+              Positioned(top: y(day, now), left: 0, right: 0, child: Container(height: 2, color: c.tint)),
+          ]),
+        ),
+      );
+    }
+
+    final today = _today();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        margin: const EdgeInsets.symmetric(horizontal: PassSpace.gutter),
+        padding: const EdgeInsets.fromLTRB(0, PassSpace.ml, PassSpace.sm, PassSpace.ml),
+        decoration: BoxDecoration(color: c.bgCard, borderRadius: BorderRadius.circular(PassRadii.card)),
+        child: Column(children: [
+          Row(children: [
+            const SizedBox(width: 44),
+            for (final d in days)
+              Expanded(
+                child: Column(children: [
+                  Text(d == today ? 'Today' : weekdays[d.weekday - 1].substring(0, 3),
+                      style: PassText.caption2
+                          .copyWith(fontWeight: PassText.semibold, color: d == today ? c.tint : c.label2)),
+                  Text('${d.day}',
+                      style: PassText.title3.copyWith(color: d == today ? c.tint : c.label)),
+                ]),
+              ),
+          ]),
+          const SizedBox(height: PassSpace.sm),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(
+              width: 44,
+              height: (to - from) * _hourHeight,
+              child: Stack(clipBehavior: Clip.none, children: [
+                for (var h = from + 1; h < to; h++)
+                  Positioned(
+                    top: (h - from) * _hourHeight - 7,
+                    right: PassSpace.s,
+                    child: Text('${h.toString().padLeft(2, '0')}:00',
+                        style: PassText.caption2.copyWith(color: c.label3)),
+                  ),
+              ]),
+            ),
+            for (final d in days) column(d),
+          ]),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(PassSpace.gutter, PassSpace.ml, PassSpace.gutter, 0),
+        child: Wrap(spacing: PassSpace.card, runSpacing: PassSpace.s, children: [
+          for (final k in _Kind.values)
+            LegendDot(
+                color: k == _Kind.pending ? PassColors.systemIndigo : _colors(context, k).$1,
+                label: k.label,
+                border: c.gray2),
+        ]),
+      ),
+    ]);
+  }
+
+  /// (background, text): upcoming in the brand tint, pending in indigo, done filled gray, block-outs outlined.
+  (Color, Color) _colors(BuildContext context, _Kind k) {
+    final c = context.c;
+    return switch (k) {
+      _Kind.upcoming => (c.tint, PassColors.white),
+      _Kind.pending => (PassColors.systemIndigo.withValues(alpha: .18), PassColors.systemIndigo),
+      _Kind.done => (c.fill2, c.label2),
+      _Kind.blocked => (c.bgCard, c.label2),
+    };
+  }
+
+  Widget _blockView(BuildContext context, _Block b) {
+    final (bg, fg) = _colors(context, b.kind);
+    final box = Container(
+      padding: const EdgeInsets.symmetric(horizontal: PassSpace.xs, vertical: PassSpace.xxs),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(PassRadii.tag),
+        border: b.kind == _Kind.pending
+            ? const Border(left: BorderSide(color: PassColors.systemIndigo, width: 3))
+            : b.kind == _Kind.blocked
+                ? Border.all(color: context.c.gray2)
+                : null,
+      ),
+      child: Text('${hm(b.start)} ${b.title}',
+          overflow: TextOverflow.fade,
+          style: PassText.caption2.copyWith(color: fg, fontWeight: PassText.medium)),
+    );
+    return b.id == null ? box : Pressable(onTap: () => context.push('/sessions/${b.id}'), child: box);
+  }
+
+  /// A training request to me, tinted.
   Widget _row(BuildContext context, Map<String, dynamic> s) {
     final c = context.c;
     final start = at('${s['starts_at']}'), end = at('${s['ends_at']}');
-    final mine = _isRequestToMe(s);
     return Pressable(
       onTap: () => context.push('/sessions/${s['id']}'),
       child: Container(
-        color: mine ? c.tintBg : PassColors.transparent,
+        color: c.tintBg,
         padding: const EdgeInsets.symmetric(horizontal: PassSpace.card, vertical: PassSpace.ml),
         child: Row(children: [
           // Design measurement: 62px day column.
@@ -136,7 +302,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
             width: 62,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(dayLabel(start).split(' ').take(2).join(' '),
-                  style: PassText.callout.copyWith(fontWeight: PassText.semibold, color: mine ? c.tint : c.label)),
+                  style: PassText.callout.copyWith(fontWeight: PassText.semibold, color: c.tint)),
               Text(dayLabel(start).split(' ').last, style: PassText.footnote.copyWith(color: c.label2)),
             ]),
           ),
@@ -153,6 +319,52 @@ class _SessionsScreenState extends State<SessionsScreen> {
       ),
     );
   }
+}
+
+enum _Kind {
+  upcoming('Upcoming'),
+  pending('Pending'),
+  done('Done'),
+  blocked('Blocked');
+
+  const _Kind(this.label);
+  final String label;
+}
+
+class _Block {
+  _Block(this.start, this.end, this.title, this.kind, {this.id});
+  final DateTime start, end;
+  final String title;
+  final _Kind kind;
+  final int? id;
+}
+
+/// (start, end, label) of each block-out occurring on [day], mirroring `Blockout.occurs_on` on the server.
+/// ponytail: wall times read in the device's zone; the server uses the profile's. Same for nearly everyone.
+List<(DateTime, DateTime, String)> blockoutsOn(List<Map<String, dynamic>> blockouts, DateTime day) {
+  DateTime time(String hms, DateTime d) {
+    final p = hms.split(':');
+    return DateTime(d.year, d.month, d.day, int.parse(p[0]), int.parse(p[1]));
+  }
+
+  final out = <(DateTime, DateTime, String)>[];
+  for (final b in blockouts) {
+    final first = DateTime.parse('${b['starts_on']}');
+    final until = b['repeat_until'] == null ? null : DateTime.parse('${b['repeat_until']}');
+    if (day.isBefore(first) || (until != null && day.isAfter(until))) continue;
+    final occurs = switch (b['repeat']) {
+      'daily' => true,
+      'weekly' => day.weekday == first.weekday,
+      'monthly' => day.day == first.day,
+      _ => day == first,
+    };
+    if (!occurs) continue;
+    final endTime = '${b['end_time']}';
+    final end = endTime.startsWith('00:00') ? DateTime(day.year, day.month, day.day + 1) : time(endTime, day);
+    final reason = '${b['reason'] ?? ''}';
+    out.add((time('${b['start_time']}', day), end, reason.isEmpty ? 'Blocked' : reason));
+  }
+  return out;
 }
 
 const _rentalLabels = {'requested': 'waiting for the club', 'approved': 'approved', 'declined': 'declined'};
