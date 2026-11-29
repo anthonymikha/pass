@@ -62,7 +62,7 @@ class SessionsScreen extends StatefulWidget {
 
 class _SessionsScreenState extends State<SessionsScreen> {
   static const _days = 3;
-  static const _hourHeight = 44.0;
+  static const _minHourHeight = 32.0;
   DateTime _first = _today();
   final _loader = GlobalKey<ApiLoaderState<(List<dynamic>, List<dynamic>)>>();
 
@@ -86,11 +86,8 @@ class _SessionsScreenState extends State<SessionsScreen> {
     final coach = AppState.instance.me?.isCoach == true;
     return PassScaffold(
       title: 'Plans',
-      onRefresh: () async {
-        await _loader.currentState?.reload();
-        await AppState.instance.refresh();
-      },
-      children: [
+      // The screen doesn't scroll: the calendar fills it and only its hours scroll.
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const LargeTitleHeader(kicker: 'Plans', title: "What's coming up"),
         if (coach)
           ApiLoader<List<dynamic>>(
@@ -103,19 +100,26 @@ class _SessionsScreenState extends State<SessionsScreen> {
                 if (mine.isEmpty)
                   const EmptyText('No requests waiting for you.')
                 else
-                  GroupedCard(inset: 0, children: [for (final s in mine) _row(context, s)]),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 160), // about two rows; the rest scroll
+                    child: SingleChildScrollView(
+                        child: GroupedCard(inset: 0, children: [for (final s in mine) _row(context, s)])),
+                  ),
                 const SizedBox(height: PassSpace.ml),
               ]);
             },
           ),
         _pager(context),
-        ApiLoader<(List<dynamic>, List<dynamic>)>(
-          key: _loader,
-          version: _first,
-          load: _load,
-          builder: (context, data, _) => _calendar(context, asMaps(data.$1), asMaps(data.$2)),
+        Expanded(
+          child: ApiLoader<(List<dynamic>, List<dynamic>)>(
+            key: _loader,
+            version: _first,
+            load: _load,
+            builder: (context, data, _) => _calendar(context, asMaps(data.$1), asMaps(data.$2)),
+          ),
         ),
-      ],
+        SizedBox(height: context.isDesktop ? PassSpace.xxxl : PassSpace.contentBottom),
+      ]),
     );
   }
 
@@ -174,8 +178,10 @@ class _SessionsScreenState extends State<SessionsScreen> {
       final endHour = b.end.day != b.start.day ? 24 : b.end.hour + (b.end.minute > 0 ? 1 : 0);
       if (endHour > to) to = endHour;
     }
+    final hours = to - from;
+    double hourHeight = _minHourHeight; // set by the space there is: the day fits unless that makes it too small
     double y(DateTime day, DateTime t) =>
-        (t.difference(day).inMinutes / 60 - from).clamp(0, (to - from).toDouble()) * _hourHeight;
+        (t.difference(day).inMinutes / 60 - from).clamp(0, hours.toDouble()) * hourHeight;
 
     Widget column(DateTime day) {
       final next = DateTime(day.year, day.month, day.day + 1);
@@ -183,12 +189,12 @@ class _SessionsScreenState extends State<SessionsScreen> {
         ..sort((a, b) => a.kind == _Kind.blocked ? -1 : b.kind == _Kind.blocked ? 1 : 0); // sessions over block-outs
       return Expanded(
         child: Container(
-          height: (to - from) * _hourHeight,
+          height: hours * hourHeight,
           decoration: BoxDecoration(border: Border(left: BorderSide(color: c.sep, width: PassSpace.hairline))),
           child: Stack(clipBehavior: Clip.none, children: [
             for (var h = 1; h < to - from; h++)
               Positioned(
-                  top: h * _hourHeight, left: 0, right: 0, child: Container(height: PassSpace.hairline, color: c.sep)),
+                  top: h * hourHeight, left: 0, right: 0, child: Container(height: PassSpace.hairline, color: c.sep)),
             for (final b in mine)
               Positioned(
                 top: y(day, b.start),
@@ -205,43 +211,54 @@ class _SessionsScreenState extends State<SessionsScreen> {
     }
 
     final today = _today();
+    List<Widget> hourLabels() => [
+      for (var h = from + 1; h < to; h++)
+        Positioned(
+          top: (h - from) * hourHeight - 7,
+          right: PassSpace.s,
+          child: Text('${h.toString().padLeft(2, '0')}:00', style: PassText.caption2.copyWith(color: c.label3)),
+        ),
+    ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        margin: const EdgeInsets.symmetric(horizontal: PassSpace.gutter),
-        padding: const EdgeInsets.fromLTRB(0, PassSpace.ml, PassSpace.sm, PassSpace.ml),
-        decoration: BoxDecoration(color: c.bgCard, borderRadius: BorderRadius.circular(PassRadii.card)),
-        child: Column(children: [
-          Row(children: [
-            const SizedBox(width: 44),
-            for (final d in days)
-              Expanded(
-                child: Column(children: [
-                  Text(d == today ? 'Today' : weekdays[d.weekday - 1].substring(0, 3),
-                      style: PassText.caption2
-                          .copyWith(fontWeight: PassText.semibold, color: d == today ? c.tint : c.label2)),
-                  Text('${d.day}',
-                      style: PassText.title3.copyWith(color: d == today ? c.tint : c.label)),
-                ]),
-              ),
-          ]),
-          const SizedBox(height: PassSpace.sm),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(
-              width: 44,
-              height: (to - from) * _hourHeight,
-              child: Stack(clipBehavior: Clip.none, children: [
-                for (var h = from + 1; h < to; h++)
-                  Positioned(
-                    top: (h - from) * _hourHeight - 7,
-                    right: PassSpace.s,
-                    child: Text('${h.toString().padLeft(2, '0')}:00',
-                        style: PassText.caption2.copyWith(color: c.label3)),
+      Expanded(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: PassSpace.gutter),
+          padding: const EdgeInsets.fromLTRB(0, PassSpace.ml, PassSpace.sm, PassSpace.ml),
+          decoration: BoxDecoration(color: c.bgCard, borderRadius: BorderRadius.circular(PassRadii.card)),
+          child: Column(children: [
+            Row(children: [
+              const SizedBox(width: 44),
+              for (final d in days)
+                Expanded(
+                  child: Column(children: [
+                    Text(d == today ? 'Today' : weekdays[d.weekday - 1].substring(0, 3),
+                        style: PassText.caption2
+                            .copyWith(fontWeight: PassText.semibold, color: d == today ? c.tint : c.label2)),
+                    Text('${d.day}', style: PassText.title3.copyWith(color: d == today ? c.tint : c.label)),
+                  ]),
+                ),
+            ]),
+            const SizedBox(height: PassSpace.sm),
+            Expanded(
+              child: LayoutBuilder(builder: (context, box) {
+                hourHeight = (box.maxHeight / hours).clamp(_minHourHeight, double.infinity);
+                // Swallow the scroll so the nav bar doesn't take it for the screen's and show its title.
+                return NotificationListener<ScrollNotification>(
+                  onNotification: (_) => true,
+                  child: SingleChildScrollView(
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SizedBox(
+                          width: 44,
+                          height: hours * hourHeight,
+                          child: Stack(clipBehavior: Clip.none, children: hourLabels())),
+                      for (final d in days) column(d),
+                    ]),
                   ),
-              ]),
+                );
+              }),
             ),
-            for (final d in days) column(d),
           ]),
-        ]),
+        ),
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(PassSpace.gutter, PassSpace.ml, PassSpace.gutter, 0),
