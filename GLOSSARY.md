@@ -128,3 +128,29 @@ _Avoid_: confirmed, settled
 **Received**:
 The payee's tick on a payment: the money arrived. Only a received payment is **paid**, counts as revenue and carries a platform fee owed.
 _Avoid_: confirmed, settled (settled is the platform's cut, done in the admin)
+
+## Referrals
+
+**Referral code**:
+A short code each person has, one for life, which they share to bring new people to PASS. Everyone they bring in carries the same code.
+_Avoid_: invite code, promo code (an invite asks a friend to a session)
+
+**Referrer**:
+The person whose referral code a new account carries.
+
+**Referred user**:
+A new account that signed up with someone's referral code, either typed in or matched from an email invite.
+_Avoid_: invitee (an invitee is asked to a session)
+
+**Referral reward**:
+The points both the referrer and the referred user get once the referred user has attended their first session.
+
+**Points**:
+What a referral reward pays out. Spent for money off at a points club.
+_Avoid_: credit, coins
+
+**Points club**:
+A club that has a points deal with PASS and wears the badge saying points can be spent there.
+
+**Points deal**:
+What a points club agreed with PASS: how much of each points discount PASS covers and how much the club absorbs. Different for every club.
