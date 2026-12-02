@@ -21,6 +21,9 @@ void main() {
     expect(on(_b('2026-11-30', 'weekly'), nextMon), isTrue);
     expect(on(_b('2026-11-30', 'weekly'), tue), isFalse);
     expect(on(_b('2026-11-01', 'monthly'), tue), isTrue);
+    final workDays = {..._b('2026-11-30', 'weekly'), 'weekdays': [0, 1, 2, 3, 4]};
+    expect([for (var d = 0; d < 7; d++) on(workDays, DateTime(2026, 11, 30 + d))],
+        [true, true, true, true, true, false, false]); // Monday to Friday, no weekend
 
     final (start, end, label, _) = blockoutsOn([_b('2026-11-30', 'none', end: '00:00:00')], mon).single;
     expect((start, end, label), (DateTime(2026, 11, 30, 10), DateTime(2026, 12, 1), 'Blocked')); // 00:00 = end of day

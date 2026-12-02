@@ -30,7 +30,7 @@ Two time ranges overlap when `a.start < b.end and a.end > b.start`. Touching ran
 
 **AVL-8.** A court block-out B **occurs** on local date X when `B.occurs_on(X)` is true:
 - `X` is not before `starts_on`, and not after `repeat_until` when that is set;
-- `none`: `X = starts_on`; `daily`: every day; `weekly`: same weekday as `starts_on`; `monthly`: same day of the month as `starts_on`. A monthly block-out starting on the 29th, 30th or 31st does not occur in months without that day (no moving to the last day).
+- `none`: `X = starts_on`; `daily`: every day; `weekly`: the weekdays in `weekdays` (0 = Monday … 6 = Sunday), or the weekday of `starts_on` when that list is empty; `monthly`: same day of the month as `starts_on`. A monthly block-out starting on the 29th, 30th or 31st does not occur in months without that day (no moving to the last day).
 
 On a date where it occurs, it blocks `[X + start_time, X + end_time)` local, with `end_time = 00:00` meaning midnight at the end of X. A whole-day closure is `00:00`–`00:00`.
 

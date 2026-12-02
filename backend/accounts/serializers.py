@@ -76,8 +76,10 @@ class BlockoutSerializer(serializers.ModelSerializer):
     `class Meta(BlockoutSerializer.Meta): model = ...; fields = [*BlockoutSerializer.Meta.fields, "court"]`.
     """
 
+    weekdays = serializers.ListField(child=serializers.IntegerField(min_value=0, max_value=6), required=False, max_length=7)
+
     class Meta:
-        fields = ["starts_on", "start_time", "end_time", "repeat", "repeat_until", "reason"]  # reason <= 255 comes from the model
+        fields = ["starts_on", "start_time", "end_time", "repeat", "repeat_until", "weekdays", "reason"]  # reason <= 255 comes from the model
 
     def validate(self, data):
         # PATCH sends only some fields: fill the rest from the stored row.
@@ -92,6 +94,9 @@ class BlockoutSerializer(serializers.ModelSerializer):
             errors["repeat_until"] = "Cannot be before the first date."
         if errors:
             raise serializers.ValidationError(errors)
+        # Weekdays only mean something for a weekly repeat: kept sorted and once each, else cleared.
+        if "weekdays" in data or "repeat" in data:
+            data["weekdays"] = sorted(set(value("weekdays") or [])) if value("repeat") == "weekly" else []
         return data
 
 

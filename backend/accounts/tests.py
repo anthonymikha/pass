@@ -568,6 +568,14 @@ class BlockoutTests(PeopleTestCase):
         self.assertEqual(self.call(ann, "delete", daily).status_code, 404)
         self.assertEqual(UserBlockout.objects.filter(user=ann).count(), 5)
 
+        # Work days: weekly on chosen weekdays, sorted and once each; any other repeat clears them.
+        r = self.call(ann, "post", "me/blockouts/", {**base, "repeat": "weekly", "weekdays": [4, 0, 1, 2, 3, 0]})
+        self.assertEqual((r.status_code, r.data["weekdays"]), (201, [0, 1, 2, 3, 4]))
+        work = f"me/blockouts/{r.data['id']}/"
+        self.assertEqual(self.call(ann, "patch", work, {"reason": "Office"}).data["weekdays"], [0, 1, 2, 3, 4])
+        self.assertEqual(self.call(ann, "patch", work, {"repeat": "daily"}).data["weekdays"], [])
+        self.assertEqual(self.call(ann, "post", "me/blockouts/", {**base, "repeat": "weekly", "weekdays": [7]}).status_code, 400)
+
     def test_blockout_validation(self):
         """CLUB-15, GEN-11: field errors on create and on PATCH against the stored row."""
         ann = self.user("ann")

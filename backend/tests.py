@@ -60,6 +60,9 @@ class SchemaTests(TestCase):
         self.assertTrue(weekly.occurs_on(date(2026, 1, 13)))
         self.assertFalse(weekly.occurs_on(date(2026, 1, 14)))
         self.assertFalse(weekly.occurs_on(date(2025, 12, 30)))  # before the first occurrence
+        workdays = UserBlockout(starts_on=date(2026, 1, 6), repeat="weekly", weekdays=[0, 1, 2, 3, 4])  # a Tuesday
+        self.assertEqual([workdays.occurs_on(date(2026, 1, d)) for d in (5, 6, 9, 10, 11, 12)],
+                         [False, True, True, False, False, True])  # not before the start; no weekend
         once = UserBlockout(starts_on=date(2026, 1, 6), repeat="none")
         self.assertEqual([once.occurs_on(date(2026, 1, d)) for d in (6, 13)], [True, False])
         self.assertRejected(

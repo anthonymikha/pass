@@ -420,7 +420,9 @@ List<(DateTime, DateTime, String, int)> blockoutsOn(List<Map<String, dynamic>> b
     if (day.isBefore(first) || (until != null && day.isAfter(until))) continue;
     final occurs = switch (b['repeat']) {
       'daily' => true,
-      'weekly' => day.weekday == first.weekday,
+      'weekly' => (b['weekdays'] as List? ?? []).isEmpty
+          ? day.weekday == first.weekday
+          : (b['weekdays'] as List).contains(day.weekday - 1), // 0 = Monday
       'monthly' => day.day == first.day,
       _ => day == first,
     };

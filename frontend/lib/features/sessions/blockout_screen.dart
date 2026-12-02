@@ -14,7 +14,8 @@ import '../shared.dart';
 
 ApiClient get _api => ApiClient.instance;
 
-const _repeats = {'none': 'Never', 'daily': 'Every day', 'weekly': 'Every week', 'monthly': 'Every month'};
+const _repeatLabels = ['Never', 'Every day', 'Work days', 'Every week', 'Every month'];
+const _workDays = {0, 1, 2, 3, 4}; // Monday to Friday, as the API counts them (0 = Monday)
 
 /// New when [id] is null, starting at [start] (a tapped hour) or the next hour.
 class BlockoutScreen extends StatelessWidget {
@@ -44,6 +45,27 @@ class _BlockoutForm extends StatefulWidget {
 class _BlockoutFormState extends State<_BlockoutForm> {
   late DateTime _start, _end;
   String _repeat = 'none';
+  Set<int> _weekdays = {}; // weekly only
+
+  int get _startDay => _start.weekday - 1;
+
+  /// Work days is weekly on Monday to Friday; Every week is weekly on any other set of days.
+  String get _repeatLabel => switch (_repeat) {
+        'daily' => 'Every day',
+        'weekly' => _weekdays.length == 5 && _weekdays.containsAll(_workDays) ? 'Work days' : 'Every week',
+        'monthly' => 'Every month',
+        _ => 'Never',
+      };
+
+  void _pickRepeat(String label) => setState(() {
+        _repeat = switch (label) {
+          'Every day' => 'daily',
+          'Work days' || 'Every week' => 'weekly',
+          'Every month' => 'monthly',
+          _ => 'none',
+        };
+        _weekdays = label == 'Work days' ? {..._workDays} : {_startDay};
+      });
   DateTime? _until;
   final _reason = TextEditingController();
   bool _busy = false;
@@ -68,6 +90,8 @@ class _BlockoutFormState extends State<_BlockoutForm> {
     _start = time('${b['start_time']}');
     _end = time('${b['end_time']}');
     _repeat = '${b['repeat']}';
+    final days = (b['weekdays'] as List? ?? []).cast<int>();
+    _weekdays = days.isEmpty ? {_startDay} : days.toSet();
     _until = b['repeat_until'] == null ? null : DateTime.parse('${b['repeat_until']}');
     _reason.text = '${b['reason'] ?? ''}';
   }
@@ -89,6 +113,7 @@ class _BlockoutFormState extends State<_BlockoutForm> {
       'end_time': hm(_end),
       'repeat': _repeat,
       'repeat_until': _repeat == 'none' || _until == null ? null : ymd(_until!),
+      'weekdays': _repeat == 'weekly' ? (_weekdays.toList()..sort()) : <int>[],
       'reason': _reason.text.trim(),
     };
     try {
@@ -123,6 +148,40 @@ class _BlockoutFormState extends State<_BlockoutForm> {
     }
   }
 
+  /// Monday to Sunday: tap to add or take off a day; the last one stays.
+  Widget _dayButtons(BuildContext context) {
+    final c = context.c;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(PassSpace.card, PassSpace.xs, PassSpace.card, PassSpace.ml),
+      child: Row(children: [
+        for (var d = 0; d < 7; d++)
+          Expanded(
+            child: Pressable(
+              semanticLabel: '${weekdays[d]}${_weekdays.contains(d) ? ', on' : ''}',
+              onTap: () => setState(() {
+                if (!_weekdays.remove(d)) _weekdays.add(d);
+                if (_weekdays.isEmpty) _weekdays.add(d);
+              }),
+              child: Center(
+                child: AnimatedContainer(
+                  duration: PassMotion.fast,
+                  width: 38,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration:
+                      BoxDecoration(color: _weekdays.contains(d) ? c.tint : c.fill, shape: BoxShape.circle),
+                  child: Text(weekdays[d].substring(0, 1),
+                      style: PassText.subhead.copyWith(
+                          fontWeight: PassText.semibold,
+                          color: _weekdays.contains(d) ? PassColors.white : c.label)),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.c;
@@ -143,6 +202,7 @@ class _BlockoutFormState extends State<_BlockoutForm> {
               // The end follows: same length, same day.
               onChanged: (v) => setState(() {
                     final length = _end.difference(_start);
+                    if (_weekdays.length == 1 && _weekdays.contains(_startDay)) _weekdays = {v.weekday - 1};
                     _start = v;
                     final end = v.add(length.isNegative ? const Duration(hours: 1) : length);
                     _end = DateTime(v.year, v.month, v.day, end.hour, end.minute);
@@ -159,11 +219,8 @@ class _BlockoutFormState extends State<_BlockoutForm> {
               color: PassColors.destructive),
         const SizedBox(height: PassSpace.ml),
         GroupedCard(inset: 0, children: [
-          PickerRow(
-              label: 'Repeat',
-              options: _repeats.values.toList(),
-              value: _repeats[_repeat]!,
-              onChanged: (v) => setState(() => _repeat = _repeats.entries.firstWhere((e) => e.value == v).key)),
+          PickerRow(label: 'Repeat', options: _repeatLabels, value: _repeatLabel, onChanged: _pickRepeat),
+          if (_repeat == 'weekly') _dayButtons(context),
           if (repeats)
             ListRow(
               label: 'Until',

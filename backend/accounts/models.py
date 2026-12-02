@@ -107,7 +107,7 @@ class Blockout(models.Model):
     class Repeat(models.TextChoices):
         NONE = "none"
         DAILY = "daily"
-        WEEKLY = "weekly"  # same weekday as starts_on
+        WEEKLY = "weekly"  # on `weekdays`, or the weekday of starts_on when that is empty
         MONTHLY = "monthly"  # same day of month as starts_on; months without that day are skipped
 
     starts_on = models.DateField()  # the one-off date, or the first occurrence
@@ -115,6 +115,7 @@ class Blockout(models.Model):
     end_time = models.TimeField()
     repeat = models.CharField(max_length=10, choices=Repeat.choices, default=Repeat.NONE)
     repeat_until = models.DateField(null=True, blank=True)  # null = repeats forever
+    weekdays = models.JSONField(default=list, blank=True)  # weekly only: 0 = Monday ... 6 = Sunday
     reason = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -134,7 +135,7 @@ class Blockout(models.Model):
         return {
             self.Repeat.NONE: day == self.starts_on,
             self.Repeat.DAILY: True,
-            self.Repeat.WEEKLY: day.weekday() == self.starts_on.weekday(),
+            self.Repeat.WEEKLY: day.weekday() in (self.weekdays or [self.starts_on.weekday()]),
             self.Repeat.MONTHLY: day.day == self.starts_on.day,
         }[self.repeat]
 

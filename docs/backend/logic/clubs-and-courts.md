@@ -38,7 +38,7 @@
 
 ## Closures (court block-outs)
 
-**CLUB-15.** A closure: `starts_on`, `start_time`, `end_time` (GEN-11), `repeat` (`none`/`daily`/`weekly`/`monthly`), optional `repeat_until` (≥ `starts_on`), optional `reason`. Pattern and occurrence: AVL-8.
+**CLUB-15.** A closure: `starts_on`, `start_time`, `end_time` (GEN-11), `repeat` (`none`/`daily`/`weekly`/`monthly`), for `weekly` optional `weekdays` (0 = Monday … 6 = Sunday; sorted, once each; cleared for any other repeat), optional `repeat_until` (≥ `starts_on`), optional `reason`. Pattern and occurrence: AVL-8.
 
 **CLUB-16.** Creating or changing a closure never cancels sessions. The response lists the **conflicts**: non-cancelled sessions on that court starting after now that overlap an occurrence (checked occurrence by occurrence with AVL-8). The owner decides whether to cancel them (BOOK-50).
 
