@@ -14,8 +14,7 @@ import '../shared.dart';
 
 ApiClient get _api => ApiClient.instance;
 
-const _repeatLabels = ['Never', 'Every day', 'Work days', 'Every week', 'Every month'];
-const _workDays = {0, 1, 2, 3, 4}; // Monday to Friday, as the API counts them (0 = Monday)
+const _repeats = {'none': 'Never', 'daily': 'Every day', 'weekly': 'Every week', 'monthly': 'Every month'};
 
 /// New when [id] is null, starting at [start] (a tapped hour) or the next hour.
 class BlockoutScreen extends StatelessWidget {
@@ -45,27 +44,9 @@ class _BlockoutForm extends StatefulWidget {
 class _BlockoutFormState extends State<_BlockoutForm> {
   late DateTime _start, _end;
   String _repeat = 'none';
-  Set<int> _weekdays = {}; // weekly only
+  Set<int> _weekdays = {}; // weekly only, 0 = Monday as the API counts them
 
   int get _startDay => _start.weekday - 1;
-
-  /// Work days is weekly on Monday to Friday; Every week is weekly on any other set of days.
-  String get _repeatLabel => switch (_repeat) {
-        'daily' => 'Every day',
-        'weekly' => _weekdays.length == 5 && _weekdays.containsAll(_workDays) ? 'Work days' : 'Every week',
-        'monthly' => 'Every month',
-        _ => 'Never',
-      };
-
-  void _pickRepeat(String label) => setState(() {
-        _repeat = switch (label) {
-          'Every day' => 'daily',
-          'Work days' || 'Every week' => 'weekly',
-          'Every month' => 'monthly',
-          _ => 'none',
-        };
-        _weekdays = label == 'Work days' ? {..._workDays} : {_startDay};
-      });
   DateTime? _until;
   final _reason = TextEditingController();
   bool _busy = false;
@@ -219,7 +200,14 @@ class _BlockoutFormState extends State<_BlockoutForm> {
               color: PassColors.destructive),
         const SizedBox(height: PassSpace.ml),
         GroupedCard(inset: 0, children: [
-          PickerRow(label: 'Repeat', options: _repeatLabels, value: _repeatLabel, onChanged: _pickRepeat),
+          PickerRow(
+              label: 'Repeat',
+              options: _repeats.values.toList(),
+              value: _repeats[_repeat]!,
+              onChanged: (v) => setState(() {
+                    _repeat = _repeats.entries.firstWhere((e) => e.value == v).key;
+                    _weekdays = {_startDay}; // weekly starts on the start date's day; tap more below
+                  })),
           if (_repeat == 'weekly') _dayButtons(context),
           if (repeats)
             ListRow(
